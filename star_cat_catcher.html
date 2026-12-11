@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>星猫接星星 (Star Cat Catcher)</title>
+    <!-- 引入圆润可爱的二次元风格字体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 全局样式与字体设定 */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b0719;
+            font-family: 'ZCOOL KuaiLe', 'Fredoka', cursive, sans-serif;
+            touch-action: none; /* 防止移动端滑动页面 */
+        }
+
+        /* 游戏全屏画布 */
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* 梦幻玻璃拟态UI卡片 */
+        .star-glass {
+            background: rgba(25, 18, 56, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 2px solid rgba(255, 215, 245, 0.35);
+            box-shadow: 0 12px 40px rgba(10, 5, 30, 0.7),
+                        inset 0 0 20px rgba(200, 150, 255, 0.2);
+        }
+
+        /* 彩虹流光边框与文字特效 */
+        .rainbow-text {
+            background: linear-gradient(90deg, #ff85c0, #ffd666, #95de64, #69c0ff, #b37feb, #ff85c0);
+            background-size: 200% auto;
+            color: transparent;
+            -webkit-background-clip: text;
+            background-clip: text;
+            animation: rainbowFlow 3.5s linear infinite;
+        }
+
+        @keyframes rainbowFlow {
+            0% { background-position: 0% center; }
+            100% { background-position: 200% center; }
+        }
+
+        /* 可爱Q弹按钮 */
+        .cute-btn {
+            background: linear-gradient(135deg, #ff7eb3 0%, #9b6bff 50%, #5cdbd3 100%);
+            background-size: 200% 200%;
+            border: 3px solid #fff0f6;
+            box-shadow: 0 6px 0 #5b3296, 0 10px 20px rgba(255, 126, 179, 0.45);
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+            animation: gradientShift 4s ease infinite;
+        }
+
+        .cute-btn:hover {
+            transform: translateY(-3px) scale(1.03);
+            box-shadow: 0 9px 0 #5b3296, 0 14px 25px rgba(255, 126, 179, 0.65);
+        }
+
+        .cute-btn:active {
+            transform: translateY(4px) scale(0.97);
+            box-shadow: 0 2px 0 #5b3296, 0 4px 10px rgba(255, 126, 179, 0.4);
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* 浮动动画 */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-8px) rotate(1deg); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+
+        /* 像素艺术锐利渲染 */
+        .pixel-art {
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* 狂热模式顶部横幅闪烁 */
+        @keyframes feverPulse {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.8)); }
+            50% { transform: scale(1.08); filter: drop-shadow(0 0 16px rgba(255, 105, 180, 1)); }
+        }
+        .fever-badge {
+            animation: feverPulse 0.8s ease-in-out infinite;
+        }
+
+        /* 自定义滚动条隐藏 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full flex items-center justify-center text-white">
+
+    <!-- 游戏主画布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 顶部状态栏 (HUD) -->
+    <div id="hud" class="fixed top-0 left-0 w-full p-3 sm:p-5 flex justify-between items-start z-20 pointer-events-none">
+        <!-- 左侧：分数与最高分 -->
+        <div class="flex flex-col gap-2 pointer-events-auto">
+            <div class="star-glass rounded-full px-4 py-1.5 sm:px-5 sm:py-2 flex items-center gap-2.5">
+                <span class="text-xl sm:text-2xl">✨</span>
+                <div>
+                    <div class="text-xs text-pink-200 tracking-wider">星光积分</div>
+                    <div id="scoreDisplay" class="text-xl sm:text-2xl font-bold text-yellow-300 leading-none font-['Fredoka']">0</div>
+                </div>
+            </div>
+            <div class="star-glass rounded-full px-3.5 py-1 flex items-center gap-2 self-start opacity-90">
+                <span class="text-sm">👑</span>
+                <span class="text-xs text-purple-200">最高: <strong id="highScoreDisplay" class="text-amber-200 font-['Fredoka']">0</strong></span>
+            </div>
+        </div>
+
+        <!-- 中间：彩虹狂热模式提示 -->
+        <div id="feverIndicator" class="hidden flex-col items-center mt-1">
+            <div class="fever-badge bg-gradient-to-r from-pink-500 via-amber-400 to-cyan-400 text-indigo-950 font-bold px-4 py-1 rounded-full text-sm sm:text-base shadow-lg border-2 border-white">
+                🌈 彩虹狂热 x2 得分！
+            </div>
+            <div class="w-32 sm:w-44 h-2.5 bg-indigo-950/80 rounded-full mt-1.5 p-0.5 border border-pink-300/50 overflow-hidden">
+                <div id="feverBar" class="h-full rounded-full bg-gradient-to-r from-pink-400 via-yellow-300 to-cyan-300 transition-all duration-75" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- 右侧：生命值与音效按钮 -->
+        <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+            <!-- 生命值（粉金猫爪/爱心） -->
+            <div id="livesContainer" class="star-glass rounded-full px-3.5 py-2 sm:px-4 sm:py-2.5 flex items-center gap-1.5" title="星猫生命值">
+                <!-- 由 JS 动态渲染猫爪图标 -->
+            </div>
+
+            <!-- 音效开关按钮 -->
+            <button id="soundToggleBtn" class="star-glass w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-xl sm:text-2xl hover:scale-110 active:scale-95 transition-transform cursor-pointer border-pink-300/50" aria-label="切换音效">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- 开始游戏界面 Overlay -->
+    <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-indigo-950/40 backdrop-blur-[3px] transition-opacity duration-300">
+        <div class="star-glass rounded-[2rem] max-w-md w-full p-6 sm:p-8 text-center relative overflow-hidden animate-float">
+            <!-- 装饰四角小星星 -->
+            <div class="absolute top-4 left-5 text-yellow-300 text-xl opacity-80">✦</div>
+            <div class="absolute top-6 right-6 text-pink-300 text-lg opacity-80">✧</div>
+            <div class="absolute bottom-5 left-6 text-cyan-300 text-lg opacity-80">✧</div>
+            <div class="absolute bottom-4 right-5 text-amber-300 text-xl opacity-80">✦</div>
+
+            <!-- 游戏徽章 -->
+            <div class="inline-block px-3 py-1 rounded-full bg-purple-900/70 border border-pink-400/40 text-xs sm:text-sm text-pink-200 mb-2">
+                ✨ 梦幻双子夜空物语 ✨
+            </div>
+
+            <!-- 主标题 -->
+            <h1 class="text-4xl sm:text-5xl font-bold mb-1 tracking-wide rainbow-text drop-shadow-sm">
+                星猫接星星
+            </h1>
+            <p class="text-sm sm:text-base text-purple-200 font-['Fredoka'] tracking-widest mb-5">
+                STAR CAT CATCHER
+            </p>
+
+            <!-- 可爱像素星猫预览头像 (严格还原玩家绘制的立绘特征) -->
+            <div class="w-32 h-32 mx-auto mb-5 relative flex items-center justify-center">
+                <div class="absolute inset-0 rounded-full bg-gradient-to-tr from-purple-500/35 via-pink-400/35 to-amber-300/35 blur-md"></div>
+                <svg viewBox="0 0 36 36" shape-rendering="crispEdges" class="w-32 h-32 relative z-10 drop-shadow-lg pixel-art">
+                    <!-- 头顶软萌呆毛 (Ahoge) -->
+                    <path d="M16,2 h3 v1 h1 v1 h-2 v1 h-1 v1 h-1 v-2 h1 v-1 h-1 z" fill="#8fa2ff" />
+                    <!-- 大猫耳朵 (蓝紫外耳 + 桃粉/白内耳) -->
+                    <path d="M8,5 h3 v1 h2 v1 h1 v3 h-6 z" fill="#8fa2ff" />
+                    <path d="M9,6 h2 v2 h1 v2 h-3 z" fill="#ffd2be" />
+                    <path d="M10,7 h1 v3 h-1 z" fill="#ffffff" />
+                    <path d="M25,5 h3 v5 h-6 v-3 h1 v-1 h2 z" fill="#8fa2ff" />
+                    <path d="M25,6 h2 v4 h-3 v-2 h1 z" fill="#ffd2be" />
+                    <path d="M25,7 h1 v3 h-1 z" fill="#ffffff" />
+                    <!-- 两侧小丸子发髻 (Buns) -->
+                    <rect x="6" y="10" width="4" height="5" fill="#7d8ef5" />
+                    <rect x="7" y="11" width="2" height="2" fill="#a8b8ff" />
+                    <rect x="26" y="10" width="4" height="5" fill="#7d8ef5" />
+                    <rect x="27" y="11" width="2" height="2" fill="#a8b8ff" />
+                    <!-- 蓝紫渐变波浪长卷发后层 + 粉色发梢 -->
+                    <path d="M7,14 h22 v7 h1 v5 h-3 v3 h-18 v-3 h-3 v-5 h1 z" fill="#8fa2ff" />
+                    <path d="M5,23 h4 v4 h-3 v-2 h-1 z M27,23 h4 v2 h-1 v2 h-4 z" fill="#b49aff" />
+                    <path d="M4,26 h4 v3 h-3 z M28,26 h4 v3 h-3 z M7,28 h4 v2 h-4 z M25,28 h4 v2 h-4 z" fill="#eb9eff" />
+                    <!-- 头部发型与刘海 -->
+                    <path d="M10,7 h16 v2 h2 v7 h-2 v-2 h-3 v2 h-2 v-2 h-6 v2 h-2 v-2 h-3 v2 h-2 v-7 h2 z" fill="#8fa2ff" />
+                    <rect x="13" y="9" width="10" height="2" fill="#b8c6ff" />
+                    <!-- 右侧四芒星蓝金发饰 -->
+                    <path d="M24,7 h1 v2 h2 v1 h-2 v2 h-1 v-2 h-2 v-1 h2 z" fill="#ffd666" />
+                    <rect x="24" y="9" width="1" height="1" fill="#69e2ff" />
+                    <rect x="26" y="12" width="1" height="1" fill="#ff9ed2" />
+                    <!-- 脸蛋 -->
+                    <rect x="11" y="14" width="14" height="7" fill="#fff4f2" />
+                    <rect x="12" y="21" width="12" height="1" fill="#fff4f2" />
+                    <!-- 异色瞳：左眼粉紫 (#b8427a)，右眼琥珀金 (#d48817) -->
+                    <rect x="12" y="16" width="3" height="3" fill="#b8427a" />
+                    <rect x="12" y="16" width="1" height="1" fill="#ffffff" />
+                    <rect x="13" y="18" width="2" height="1" fill="#ff85c0" />
+                    <rect x="21" y="16" width="3" height="3" fill="#d48817" />
+                    <rect x="21" y="16" width="1" height="1" fill="#ffffff" />
+                    <rect x="22" y="18" width="2" height="1" fill="#ffd666" />
+                    <!-- 睫毛 -->
+                    <rect x="11" y="15" width="4" height="1" fill="#421d47" />
+                    <rect x="21" y="15" width="4" height="1" fill="#421d47" />
+                    <!-- 腮红与微笑 ω 嘴 -->
+                    <rect x="11" y="19" width="2" height="1" fill="#ffc4ba" />
+                    <rect x="23" y="19" width="2" height="1" fill="#ffc4ba" />
+                    <rect x="17" y="20" width="2" height="1" fill="#d9828b" />
+                    <!-- 深蓝紫与白色星夜裙装 -->
+                    <rect x="13" y="22" width="10" height="4" fill="#2a1f52" />
+                    <rect x="17" y="22" width="2" height="1" fill="#d3adf7" />
+                    <rect x="16" y="24" width="4" height="2" fill="#ffffff" />
+                    <!-- 蓬松星夜裙摆 -->
+                    <path d="M10,26 h16 v3 h2 v2 h-4 v-1 h-12 v1 h-4 v-2 h2 z" fill="#2a1f52" />
+                    <rect x="13" y="27" width="10" height="3" fill="#ffffff" />
+                    <rect x="16" y="26" width="4" height="3" fill="#2a1f52" />
+                    <!-- 两侧悬浮像素四芒星 -->
+                    <path d="M4,18 h1 v1 h1 v1 h-1 v1 h-1 v-1 h-1 v-1 h1 z" fill="#ff9ed2" />
+                    <rect x="4" y="19" width="1" height="1" fill="#69e2ff" />
+                    <path d="M31,15 h1 v1 h1 v1 h-1 v1 h-1 v-1 h-1 v-1 h1 z" fill="#ff9ed2" />
+                    <rect x="31" y="16" width="1" height="1" fill="#69e2ff" />
+                    <!-- 白丝与小鞋鞋 -->
+                    <rect x="13" y="31" width="3" height="2" fill="#ffffff" />
+                    <rect x="20" y="31" width="3" height="2" fill="#ffffff" />
+                    <rect x="12" y="33" width="4" height="2" fill="#2a1f52" />
+                    <rect x="20" y="33" width="4" height="2" fill="#2a1f52" />
+                </svg>
+            </div>
+
+            <!-- 玩法图鉴说明 -->
+            <div class="grid grid-cols-2 gap-2.5 text-left text-xs sm:text-sm bg-indigo-950/60 p-3.5 rounded-2xl border border-purple-400/25 mb-6">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">⭐</span>
+                    <span class="text-yellow-100">四芒星 <b class="text-yellow-300">+10</b></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🐟</span>
+                    <span class="text-pink-100">小鱼干 <b class="text-pink-300">+25</b></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🌟</span>
+                    <span class="text-amber-100">双子星 <b class="text-amber-300">狂热x2</b></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">⛈️</span>
+                    <span class="text-purple-200">乌云/线球 <b class="text-rose-400">躲避!</b></span>
+                </div>
+            </div>
+
+            <!-- 开始按钮 -->
+            <button id="startBtn" class="cute-btn w-full py-3.5 px-6 rounded-full text-xl sm:text-2xl font-bold text-white tracking-wider cursor-pointer">
+                🐾 开始接星星喵！
+            </button>
+            <p class="text-xs text-purple-300/80 mt-3">
+                左右滑动屏幕 / 移动鼠标 / 方向键控制星猫
+            </p>
+        </div>
+    </div>
+
+    <!-- 游戏结束结算界面 Overlay -->
+    <div id="gameOverScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-indigo-950/60 backdrop-blur-sm transition-opacity duration-300">
+        <div class="star-glass rounded-[2rem] max-w-md w-full p-6 sm:p-8 text-center relative overflow-hidden">
+            <div class="text-4xl mb-2">💫🐱💫</div>
+            <h2 class="text-3xl sm:text-4xl font-bold text-pink-200 mb-1">星夜冒险小憩</h2>
+            <p id="newRecordBadge" class="hidden inline-block px-3 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 text-indigo-950 font-bold text-xs mb-3 animate-bounce">
+                🎉 刷新最高星光记录喵！
+            </p>
+
+            <!-- 分数结算框 -->
+            <div class="bg-indigo-950/70 rounded-2xl p-4 my-4 border border-pink-400/30 flex justify-around items-center">
+                <div>
+                    <div class="text-xs text-purple-300 mb-1">本次星光分</div>
+                    <div id="finalScore" class="text-3xl sm:text-4xl font-bold text-yellow-300 font-['Fredoka']">0</div>
+                </div>
+                <div class="h-10 w-[1px] bg-purple-400/30"></div>
+                <div>
+                    <div class="text-xs text-purple-300 mb-1">历史最高分</div>
+                    <div id="finalHighScore" class="text-2xl sm:text-3xl font-bold text-pink-300 font-['Fredoka']">0</div>
+                </div>
+            </div>
+
+            <!-- 星猫可爱评语 -->
+            <div class="bg-purple-900/50 rounded-2xl p-3.5 mb-6 border border-purple-300/20">
+                <div class="text-xs text-amber-200 mb-1">✨ 星猫的占卜评语 ✨</div>
+                <p id="catComment" class="text-sm sm:text-base text-white leading-relaxed">
+                    “喵呜～每一颗落下的星星都记住了你的温柔呢！”
+                </p>
+            </div>
+
+            <!-- 再来一局按钮 -->
+            <button id="restartBtn" class="cute-btn w-full py-3.5 px-6 rounded-full text-xl sm:text-2xl font-bold text-white tracking-wider cursor-pointer">
+                🌈 再玩一次喵！
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 星猫接星星 (Star Cat Catcher) - 核心游戏引擎与音频合成器
+         * ============================================================================
+         */
+
+        // ==========================================
+        // 1. Web Audio API 可爱音效合成器 (无需外部音频文件)
+        // ==========================================
+        class CuteSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) {
+                    this.init();
+                    this.playMeow();
+                }
+                return this.enabled;
+            }
+
+            // 清脆可爱的“喵呜~”音效
+            playMeow() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                // 使用三角波模拟软萌的猫叫声
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(860, now + 0.12);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.32);
+
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.18, now + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            // 接住四芒星的清脆风铃音
+            playStarCatch(isFever = false) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const baseFreq = isFever ? 1046.5 : 880; // C6 或 A5
+                const notes = [baseFreq, baseFreq * 1.25, baseFreq * 1.5];
+
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.045);
+                    gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.045 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.25);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + idx * 0.045);
+                    osc.stop(now + idx * 0.045 + 0.26);
+                });
+            }
+
+            // 接住小鱼干的欢快双音
+            playFishCatch() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                [659.25, 987.77].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.07);
+
+                    gain.gain.setValueAtTime(0.15, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.22);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.23);
+                });
+            }
+
+            // 触发金色双子星彩虹狂热模式的华丽琶音
+            playFeverTrigger() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const chord = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
+                chord.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.055);
+
+                    gain.gain.setValueAtTime(0.01, now + i * 0.055);
+                    gain.gain.linearRampToValueAtTime(0.14, now + i * 0.055 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.45);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.055);
+                    osc.stop(now + i * 0.055 + 0.46);
+                });
+            }
+
+            // 碰到乌云/毛线球的低沉晕眩音
+            playHit() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.linearRampToValueAtTime(95, now + 0.28);
+
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.31);
+            }
+        }
+
+        // ==========================================
+        // 2. 游戏核心变量与状态管理
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const sound = new CuteSoundEngine();
+
+        // UI 元素引用
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const highScoreDisplay = document.getElementById('highScoreDisplay');
+        const livesContainer = document.getElementById('livesContainer');
+        const feverIndicator = document.getElementById('feverIndicator');
+        const feverBar = document.getElementById('feverBar');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreEl = document.getElementById('finalScore');
+        const finalHighScoreEl = document.getElementById('finalHighScore');
+        const newRecordBadge = document.getElementById('newRecordBadge');
+        const catCommentEl = document.getElementById('catComment');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+        // 游戏状态
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const GAME_STATE = {
+            MENU: 'MENU',
+            PLAYING: 'PLAYING',
+            GAMEOVER: 'GAMEOVER'
+        };
+
+        let currentState = GAME_STATE.MENU;
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('starCatHighScore') || '0', 10);
+        let maxLives = 5;
+        let lives = 5;
+        let frameCount = 0;
+        let lastTime = 0;
+
+        // 狂热模式状态
+        let isFever = false;
+        let feverTimer = 0;
+        const FEVER_DURATION = 7.5; // 秒
+
+        // 屏幕震动效果
+        let shakeTimer = 0;
+
+        // 背景元素集合
+        let bgStars = [];
+        let geminiConstellation = [];
+        let shootingStars = [];
+
+        // 实体集合
+        let fallingItems = [];
+        let particles = [];
+        let floatingTexts = [];
+        let catTrail = [];
+
+        // 键盘控制状态
+        const keys = { left: false, right: false };
+
+        // ==========================================
+        // 3. 精致像素风格星猫少女角色 (基于玩家绘制的像素立绘)
+        //    特征：头顶呆毛、大猫耳、两侧小丸子发髻、蓝紫渐变波浪卷发+粉发梢、
+        //    左眼粉紫/右眼琥珀金异色瞳、蓝金四芒星发饰、深蓝紫+白色星夜裙装、白丝猫尾
+        // ==========================================
+        const starCat = {
+            x: width / 2,
+            y: height - 95,
+            targetX: width / 2,
+            radius: 38,
+            vx: 0,
+            facing: 1, // 1 右, -1 左
+            bobPhase: 0,
+            stunTimer: 0, // 晕眩计时器
+            happyTimer: 0, // 接到星星开心表情计时器
+            blinkTimer: 0,
+            isBlinking: false,
+
+            reset() {
+                this.x = width / 2;
+                this.targetX = width / 2;
+                this.y = height - Math.max(92, height * 0.13);
+                this.vx = 0;
+                this.stunTimer = 0;
+                this.happyTimer = 0;
+            },
+
+            update(dt) {
+                this.y = height - Math.max(92, height * 0.13);
+
+                // 键盘左右移动支持
+                const moveSpeed = Math.max(550, width * 0.85);
+                if (keys.left) this.targetX -= moveSpeed * dt;
+                if (keys.right) this.targetX += moveSpeed * dt;
+
+                // 限制在屏幕边界内
+                const margin = this.radius + 16;
+                this.targetX = Math.max(margin, Math.min(width - margin, this.targetX));
+
+                // 丝滑缓动跟随
+                const prevX = this.x;
+                const lerpFactor = this.stunTimer > 0 ? 0.08 : 0.22; // 晕眩时移动变慢
+                this.x += (this.targetX - this.x) * (1 - Math.pow(1 - lerpFactor, dt * 60));
+                this.vx = (this.x - prevX) / (dt || 0.016);
+
+                if (Math.abs(this.vx) > 15) {
+                    this.facing = this.vx > 0 ? 1 : -1;
+                }
+
+                // 呼吸与小跑起伏动画
+                this.bobPhase += dt * (8 + Math.min(Math.abs(this.vx) * 0.02, 10));
+
+                // 状态计时器递减
+                if (this.stunTimer > 0) this.stunTimer -= dt;
+                if (this.happyTimer > 0) this.happyTimer -= dt;
+
+                // 自然眨眼逻辑
+                this.blinkTimer -= dt;
+                if (this.blinkTimer <= 0) {
+                    if (!this.isBlinking) {
+                        this.isBlinking = true;
+                        this.blinkTimer = 0.14;
+                    } else {
+                        this.isBlinking = false;
+                        this.blinkTimer = 2.5 + Math.random() * 3;
+                    }
+                }
+
+                // 记录彩虹拖尾（狂热模式或高速移动时）
+                if ((isFever || Math.abs(this.vx) > 180) && frameCount % 2 === 0) {
+                    catTrail.push({
+                        x: this.x,
+                        y: this.y,
+                        alpha: 0.55,
+                        hue: (frameCount * 8) % 360
+                    });
+                }
+            },
+
+            draw(ctx) {
+                ctx.save();
+                const bobY = Math.sin(this.bobPhase) * 3.5;
+                const tilt = Math.max(-0.18, Math.min(0.18, this.vx * 0.00032));
+
+                ctx.translate(this.x, this.y + bobY);
+                ctx.rotate(tilt);
+
+                // 狂热模式下的梦幻星光光环
+                if (isFever) {
+                    ctx.save();
+                    const auraGrad = ctx.createRadialGradient(0, 0, 18, 0, 0, 74);
+                    const hue = (frameCount * 6) % 360;
+                    auraGrad.addColorStop(0, `hsla(${hue}, 100%, 76%, 0.52)`);
+                    auraGrad.addColorStop(0.6, `hsla(${(hue + 90) % 360}, 100%, 68%, 0.25)`);
+                    auraGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = auraGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 像素网格渲染器：以角色中心为原点，每格 p = 2.5px，构建 38x42 精致像素立绘
+                const p = 2.55;
+                const px = (gx, gy, gw, gh, color) => {
+                    ctx.fillStyle = color;
+                    ctx.fillRect(Math.round(gx * p), Math.round(gy * p), Math.ceil(gw * p), Math.ceil(gh * p));
+                };
+
+                // 常用像素调色板（精确采样自玩家绘制的像素立绘）
+                const C = {
+                    hairDark: '#697be3',
+                    hairMid: '#8fa2ff',
+                    hairLight: '#b9c8ff',
+                    hairHighlight: '#dce5ff',
+                    hairPurple: '#b894ff',
+                    hairPinkTip: '#eb9eff',
+                    hairPinkLight: '#f6c2ff',
+                    earPeach: '#ffd4c2',
+                    earWhite: '#ffffff',
+                    skin: '#fff5f2',
+                    skinShadow: '#f5deda',
+                    blush: '#ffc2b8',
+                    eyePinkDark: '#8c2d5c',
+                    eyePinkMain: '#ba457e',
+                    eyePinkLight: '#ff85c0',
+                    eyeGoldDark: '#9e5d0b',
+                    eyeGoldMain: '#d98a16',
+                    eyeGoldLight: '#ffd666',
+                    lash: '#421b47',
+                    mouth: '#d97e8a',
+                    dressDark: '#271c4d',
+                    dressMid: '#3d2c73',
+                    dressPurple: '#9b7be6',
+                    dressWhite: '#ffffff',
+                    dressOffWhite: '#ede8fa',
+                    starGold: '#ffd666',
+                    starCyan: '#69e2ff',
+                    starPink: '#ff9ed2'
+                };
+
+                // 动态物理偏移（随移动速度产生发丝与裙摆惯性）
+                const sway = Math.round(Math.max(-2, Math.min(2, -this.vx * 0.004)));
+                const step = Math.sin(this.bobPhase) > 0 ? 1 : 0;
+
+                // 1. 摇摆的蓝紫渐变蓬松猫尾巴（在背后右侧/随朝向摆动）
+                const tailDir = -this.facing;
+                const tailWag = Math.round(Math.sin(this.bobPhase * 0.9) * 1.2);
+                const tx = tailDir > 0 ? 7 : -13;
+                px(tx, 9, 4, 3, C.hairDark);
+                px(tx + tailDir * 2, 10 + tailWag, 5, 3, C.hairMid);
+                px(tx + tailDir * 4, 9 + tailWag, 4, 3, C.hairPinkTip);
+
+                // 2. 蓝紫渐变波浪长卷发（后层大轮廓）+ 粉色波浪发梢
+                px(-12 + sway, -4, 24, 10, C.hairMid);
+                px(-14 + sway, 1, 28, 8, C.hairMid);
+                // 两侧蓬松波浪卷发外扩
+                px(-16 + sway, 5, 6, 6, C.hairMid);
+                px(10 + sway, 5, 6, 6, C.hairMid);
+                px(-17 + sway, 8, 6, 5, C.hairPurple);
+                px(11 + sway, 8, 6, 5, C.hairPurple);
+                // 粉色渐变波浪发梢
+                px(-18 + sway, 11, 6, 3, C.hairPinkTip);
+                px(12 + sway, 11, 6, 3, C.hairPinkTip);
+                px(-16 + sway, 13, 5, 2, C.hairPinkLight);
+                px(11 + sway, 13, 5, 2, C.hairPinkLight);
+                px(-12 + sway, 12, 4, 3, C.hairPurple);
+                px(8 + sway, 12, 4, 3, C.hairPurple);
+
+                // 3. 头顶软萌呆毛 (Ahoge) - 随呼吸轻微晃动
+                const ahogeSway = Math.round(Math.sin(frameCount * 0.08) * 0.8);
+                px(-1, -18, 2, 3, C.hairMid);
+                px(-2 + ahogeSway, -20, 4, 2, C.hairMid);
+                px(1 + ahogeSway, -19, 2, 1, C.hairLight);
+
+                // 4. 大猫耳朵（外耳蓝紫 + 内耳桃粉与白绒毛）
+                // 左猫耳
+                px(-12, -15, 4, 1, C.hairMid);
+                px(-13, -14, 6, 2, C.hairMid);
+                px(-13, -12, 7, 3, C.hairMid);
+                px(-12, -13, 3, 2, C.earPeach);
+                px(-12, -11, 4, 2, C.earPeach);
+                px(-11, -11, 2, 2, C.earWhite);
+                // 右猫耳
+                px(8, -15, 4, 1, C.hairMid);
+                px(7, -14, 6, 2, C.hairMid);
+                px(6, -12, 7, 3, C.hairMid);
+                px(9, -13, 3, 2, C.earPeach);
+                px(8, -11, 4, 2, C.earPeach);
+                px(9, -11, 2, 2, C.earWhite);
+
+                // 5. 两侧蓬松小丸子发髻 (Buns)
+                // 左丸子
+                px(-15, -10, 4, 5, C.hairDark);
+                px(-14, -9, 3, 3, C.hairMid);
+                px(-14, -9, 2, 1, C.hairLight);
+                // 右丸子
+                px(11, -10, 4, 5, C.hairDark);
+                px(11, -9, 3, 3, C.hairMid);
+                px(12, -9, 2, 1, C.hairLight);
+
+                // 6. 圆润可爱的像素小脸蛋
+                px(-9, -6, 18, 8, C.skin);
+                px(-8, 2, 16, 1, C.skin);
+                px(-6, 3, 12, 1, C.skinShadow);
+
+                // 7. 蓝紫渐变齐刘海与高光皇冠光带
+                px(-10, -13, 20, 4, C.hairMid);
+                px(-11, -9, 22, 3, C.hairMid);
+                // 头发顶部高光与光泽
+                px(-7, -11, 14, 2, C.hairLight);
+                px(-4, -10, 3, 2, C.hairHighlight);
+                px(2, -10, 3, 2, C.hairHighlight);
+                // 刘海锯齿垂落
+                px(-11, -6, 3, 4, C.hairMid);
+                px(8, -6, 3, 4, C.hairMid);
+                px(-7, -6, 2, 2, C.hairMid);
+                px(-2, -6, 4, 3, C.hairMid);
+                px(5, -6, 2, 2, C.hairMid);
+                px(-1, -5, 2, 2, C.hairLight);
+
+                // 8. 右侧刘海蓝金四芒星发饰 + 小菱星
+                px(8, -13, 1, 5, C.starGold);
+                px(6, -11, 5, 1, C.starGold);
+                px(7, -12, 3, 3, C.starCyan);
+                px(8, -11, 1, 1, C.dressWhite);
+                // 旁边小四芒星发饰
+                px(10, -8, 1, 3, C.starGold);
+                px(9, -7, 3, 1, C.starGold);
+                px(10, -7, 1, 1, C.starPink);
+
+                // 9. 异色瞳大眼睛与动态表情（左眼粉紫，右眼琥珀金）
+                if (this.stunTimer > 0) {
+                    // 晕眩状态 > < 眼
+                    px(-8, -3, 2, 1, C.lash);
+                    px(-6, -2, 2, 1, C.lash);
+                    px(-8, -1, 2, 1, C.lash);
+                    px(6, -3, 2, 1, C.lash);
+                    px(4, -2, 2, 1, C.lash);
+                    px(6, -1, 2, 1, C.lash);
+
+                    // 头顶转圈像素小星星
+                    for (let s = 0; s < 3; s++) {
+                        const ang = frameCount * 0.12 + (s * Math.PI * 2) / 3;
+                        const sx = Math.round(Math.cos(ang) * 9);
+                        const sy = Math.round(Math.sin(ang) * 2.5) - 18;
+                        px(sx, sy, 2, 2, C.starGold);
+                    }
+                } else if (this.happyTimer > 0 || isFever) {
+                    // 开心弯弯笑眼 ^ ^
+                    px(-7, -3, 2, 1, C.eyePinkMain);
+                    px(-8, -2, 1, 1, C.eyePinkMain);
+                    px(-5, -2, 1, 1, C.eyePinkMain);
+
+                    px(5, -3, 2, 1, C.eyeGoldMain);
+                    px(4, -2, 1, 1, C.eyeGoldMain);
+                    px(7, -2, 1, 1, C.eyeGoldMain);
+                } else if (this.isBlinking) {
+                    // 眨眼闭眼线
+                    px(-8, -2, 4, 1, C.lash);
+                    px(4, -2, 4, 1, C.lash);
+                } else {
+                    // 正常异色瞳：左眼粉紫 (#ba457e)，右眼琥珀金 (#d98a16)
+                    // 上睫毛
+                    px(-9, -4, 5, 1, C.lash);
+                    px(4, -4, 5, 1, C.lash);
+                    // 左眼（粉紫）
+                    px(-8, -3, 4, 4, C.eyePinkMain);
+                    px(-7, -2, 2, 2, C.eyePinkDark);
+                    px(-8, 0, 4, 1, C.eyePinkLight);
+                    px(-8, -3, 1, 1, C.dressWhite); // 左眼高光
+                    // 右眼（琥珀金）
+                    px(4, -3, 4, 4, C.eyeGoldMain);
+                    px(5, -2, 2, 2, C.eyeGoldDark);
+                    px(4, 0, 4, 1, C.eyeGoldLight);
+                    px(4, -3, 1, 1, C.dressWhite); // 右眼高光
+                }
+
+                // 10. 粉嫩腮红与 ω 猫咪微笑嘴
+                px(-9, 0, 2, 1, C.blush);
+                px(7, 0, 2, 1, C.blush);
+                px(-2, 1, 1, 1, C.mouth);
+                px(-1, 2, 2, 1, C.mouth);
+                px(1, 1, 1, 1, C.mouth);
+                if (this.happyTimer > 0 || isFever) {
+                    px(-1, 2, 2, 1, C.eyePinkLight);
+                }
+
+                // 11. 精致星夜小礼服裙装（深蓝紫 + 白色荷叶边 + 紫色腰带）
+                // 颈环与胸口镂空设计
+                px(-3, 4, 6, 1, C.dressDark);
+                px(-1, 4, 2, 1, C.dressPurple);
+                px(-5, 5, 10, 4, C.dressDark);
+                px(-2, 5, 4, 2, C.dressWhite);
+                px(-1, 6, 2, 1, C.starCyan);
+                // 紫色腰带与蝴蝶结
+                px(-6, 8, 12, 2, C.dressPurple);
+                px(-1, 8, 2, 2, C.dressWhite);
+
+                // 可爱小手臂与星夜宽袖（随动作微摆）
+                // 左手托腮卖萌姿势
+                px(-8, 5, 3, 2, C.dressPurple);
+                px(-9, 7, 3, 3, C.dressDark);
+                px(-7, 2, 2, 3, C.skin); // 抬起比心/托腮的小手
+                // 右手比出星星手势
+                px(5, 5, 3, 2, C.dressPurple);
+                px(6, 7, 4, 3, C.dressDark);
+                px(7, 9, 3, 1, C.dressWhite);
+                px(9, 7, 3, 2, C.skin);
+
+                // 蓬松多层星夜裙摆
+                px(-8, 10, 16, 2, C.dressDark);
+                px(-10, 12, 20, 3, C.dressDark);
+                px(-12, 14, 24, 2, C.dressDark);
+                // 裙摆内衬白色蕾丝花边
+                px(-7, 12, 14, 3, C.dressWhite);
+                px(-6, 15, 12, 1, C.dressOffWhite);
+                // 中央深蓝紫星夜垂片
+                px(-3, 10, 6, 4, C.dressDark);
+                px(-2, 14, 4, 1, C.dressMid);
+                // 裙摆金色星光点缀与吊坠四芒星
+                px(-10, 14, 1, 1, C.starGold);
+                px(9, 14, 1, 1, C.starGold);
+                px(-11, 17, 1, 3, C.starPink);
+                px(-12, 18, 3, 1, C.starCyan);
+                px(10, 17, 1, 3, C.starPink);
+                px(9, 18, 3, 1, C.starCyan);
+
+                // 12. 白色过膝袜 + 蝴蝶结 + 深蓝紫小皮鞋（带小跑交替步态）
+                const leftFootY = step ? 0 : -1;
+                const rightFootY = step ? -1 : 0;
+                // 大腿肤色过渡
+                px(-6, 16, 4, 1, C.skin);
+                px(2, 16, 4, 1, C.skin);
+                // 白丝袜筒
+                px(-6, 17 + leftFootY, 4, 3, C.dressWhite);
+                px(2, 17 + rightFootY, 4, 3, C.dressWhite);
+                // 袜口小蝴蝶结装饰
+                px(-7, 18 + leftFootY, 1, 2, C.dressDark);
+                px(6, 18 + rightFootY, 1, 2, C.dressDark);
+                // 深蓝紫星光小鞋
+                px(-7, 20 + leftFootY, 5, 2, C.dressDark);
+                px(-6, 21 + leftFootY, 4, 1, C.hairMid);
+                px(2, 20 + rightFootY, 5, 2, C.dressDark);
+                px(2, 21 + rightFootY, 4, 1, C.hairMid);
+
+                // 13. 身侧悬浮闪烁的像素四芒星伴星
+                const floatStarY = Math.round(Math.sin(frameCount * 0.09) * 1.5);
+                // 左侧粉蓝四芒星
+                px(-18, 1 + floatStarY, 1, 3, C.starPink);
+                px(-19, 2 + floatStarY, 3, 1, C.starPink);
+                px(-18, 2 + floatStarY, 1, 1, C.starCyan);
+                // 右侧粉蓝四芒星
+                px(17, -2 - floatStarY, 1, 3, C.starPink);
+                px(16, -1 - floatStarY, 3, 1, C.starPink);
+                px(17, -1 - floatStarY, 1, 1, C.starCyan);
+
+                ctx.restore();
+            }
+        };
+
+        // ==========================================
+        // 4. 辅助绘图工具函数 (四芒星、小鱼干、双子星、乌云、毛线球)
+        // ==========================================
+        function drawFourPointStar(ctx, x, y, outerR, innerR, fillStyle, strokeStyle = null) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const r = i % 2 === 0 ? outerR : innerR;
+                const angle = (i * Math.PI) / 4;
+                const px = Math.cos(angle) * r;
+                const py = Math.sin(angle) * r;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fillStyle = fillStyle;
+            ctx.fill();
+            if (strokeStyle) {
+                ctx.strokeStyle = strokeStyle;
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawFishSnack(ctx, radius) {
+            ctx.save();
+            // 发光光晕
+            const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 1.4);
+            glow.addColorStop(0, 'rgba(255, 182, 193, 0.6)');
+            glow.addColorStop(1, 'rgba(255, 182, 193, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 鱼身
+            const fishGrad = ctx.createLinearGradient(-radius, -radius * 0.5, radius, radius * 0.5);
+            fishGrad.addColorStop(0, '#ffd591');
+            fishGrad.addColorStop(0.5, '#ff9c6e');
+            fishGrad.addColorStop(1, '#ff7875');
+            ctx.fillStyle = fishGrad;
+            ctx.strokeStyle = '#fff7e6';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.ellipse(-3, 0, radius * 0.72, radius * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 鱼尾
+            ctx.beginPath();
+            ctx.moveTo(radius * 0.45, 0);
+            ctx.lineTo(radius * 0.95, -radius * 0.42);
+            ctx.lineTo(radius * 0.82, 0);
+            ctx.lineTo(radius * 0.95, radius * 0.42);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 鱼眼与小花纹
+            ctx.fillStyle = '#5c3c6e';
+            ctx.beginPath();
+            ctx.arc(-radius * 0.42, -2, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawGeminiTwinStars(ctx, radius, time) {
+            ctx.save();
+            // 梦幻彩虹光晕
+            const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, radius * 1.7);
+            glow.addColorStop(0, 'rgba(255, 235, 130, 0.85)');
+            glow.addColorStop(0.5, 'rgba(255, 133, 192, 0.35)');
+            glow.addColorStop(1, 'rgba(105, 192, 255, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 1.7, 0, Math.PI * 2);
+            ctx.fill();
+
+            const offset = 10;
+            const angle = time * 2.5;
+            const x1 = Math.cos(angle) * offset;
+            const y1 = Math.sin(angle) * offset;
+            const x2 = -x1;
+            const y2 = -y1;
+
+            // 双子星之间的星光连线
+            ctx.strokeStyle = '#fffbe6';
+            ctx.lineWidth = 2.2;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 两颗依偎的金色/粉金双子星
+            drawFourPointStar(ctx, x1, y1, radius * 0.65, radius * 0.24, '#ffd666', '#ffffff');
+            drawFourPointStar(ctx, x2, y2, radius * 0.58, radius * 0.22, '#ffadd2', '#ffffff');
+            ctx.restore();
+        }
+
+        function drawDarkCloud(ctx, radius) {
+            ctx.save();
+            // 雷电暗紫光晕
+            const glow = ctx.createRadialGradient(0, 0, 5, 0, 0, radius * 1.3);
+            glow.addColorStop(0, 'rgba(114, 46, 209, 0.55)');
+            glow.addColorStop(1, 'rgba(40, 20, 80, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 1.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 乌云主体
+            const cloudGrad = ctx.createLinearGradient(0, -radius * 0.6, 0, radius * 0.6);
+            cloudGrad.addColorStop(0, '#594a78');
+            cloudGrad.addColorStop(1, '#261c3d');
+            ctx.fillStyle = cloudGrad;
+            ctx.strokeStyle = '#9254de';
+            ctx.lineWidth = 1.8;
+
+            ctx.beginPath();
+            ctx.arc(-radius * 0.42, 4, radius * 0.42, 0, Math.PI * 2);
+            ctx.arc(radius * 0.42, 4, radius * 0.42, 0, Math.PI * 2);
+            ctx.arc(0, -5, radius * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 生气小表情 > <
+            ctx.strokeStyle = '#ff7875';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-11, -2); ctx.lineTo(-5, 2); ctx.lineTo(-11, 5);
+            ctx.moveTo(11, -2); ctx.lineTo(5, 2); ctx.lineTo(11, 5);
+            ctx.stroke();
+
+            // 底部小闪电
+            ctx.fillStyle = '#ffd666';
+            ctx.beginPath();
+            ctx.moveTo(0, 8);
+            ctx.lineTo(-5, 18);
+            ctx.lineTo(1, 18);
+            ctx.lineTo(-3, 27);
+            ctx.lineTo(7, 15);
+            ctx.lineTo(1, 15);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawYarnBall(ctx, radius) {
+            ctx.save();
+            // 纠缠毛线球主体
+            const yarnGrad = ctx.createRadialGradient(-5, -5, 2, 0, 0, radius * 0.85);
+            yarnGrad.addColorStop(0, '#ff85c0');
+            yarnGrad.addColorStop(0.7, '#c41d7f');
+            yarnGrad.addColorStop(1, '#520339');
+
+            ctx.fillStyle = yarnGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 交叉毛线纹理
+            ctx.strokeStyle = 'rgba(255, 214, 231, 0.65)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 4; i++) {
+                ctx.rotate(Math.PI / 4);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, radius * 0.78, radius * 0.32, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // 飘出来的毛线尾巴
+            ctx.strokeStyle = '#ffadd2';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(radius * 0.6, radius * 0.4);
+            ctx.quadraticCurveTo(radius * 1.1, radius * 0.2, radius * 1.0, radius * 0.85);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 5. 梦幻星空背景初始化与渲染 (极光 + 双子星星座连线)
+        // ==========================================
+        function initBackground() {
+            bgStars = [];
+            const starCount = Math.floor((width * height) / 7500);
+            const starColors = ['#ffffff', '#ffe58f', '#ffadd2', '#bae7ff', '#efdbff'];
+
+            for (let i = 0; i < starCount; i++) {
+                bgStars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: Math.random() * 2.2 + 0.6,
+                    twinkleSpeed: Math.random() * 0.04 + 0.015,
+                    phase: Math.random() * Math.PI * 2,
+                    color: starColors[Math.floor(Math.random() * starColors.length)],
+                    isFourPoint: Math.random() < 0.16
+                });
+            }
+
+            // 构建夜空背景中的“双子星星座连线”坐标 (相对比例)
+            const cx = width * 0.5;
+            const cy = height * 0.26;
+            const scale = Math.min(width, height) * 0.28;
+
+            geminiConstellation = [
+                // 双子座双星头部（北河二 Castor 与 北河三 Pollux）
+                { x: cx - scale * 0.32, y: cy - scale * 0.42, main: true, color: '#bae7ff' },
+                { x: cx + scale * 0.28, y: cy - scale * 0.36, main: true, color: '#ffd666' },
+                // 左侧双子身体连线
+                { x: cx - scale * 0.48, y: cy - scale * 0.12, main: false },
+                { x: cx - scale * 0.35, y: cy + scale * 0.18, main: false },
+                { x: cx - scale * 0.55, y: cy + scale * 0.45, main: false },
+                { x: cx - scale * 0.18, y: cy + scale * 0.42, main: false },
+                // 右侧双子身体连线
+                { x: cx + scale * 0.15, y: cy - scale * 0.05, main: false },
+                { x: cx + scale * 0.45, y: cy + scale * 0.05, main: false },
+                { x: cx + scale * 0.22, y: cy + scale * 0.35, main: false },
+                { x: cx + scale * 0.48, y: cy + scale * 0.42, main: false }
+            ];
+        }
+
+        function drawBackground(time) {
+            // 1. 深邃梦幻蓝紫夜空底色渐变
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            skyGrad.addColorStop(0, '#070414');
+            skyGrad.addColorStop(0.45, '#140c36');
+            skyGrad.addColorStop(0.82, '#241454');
+            skyGrad.addColorStop(1, '#361b6e');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 2. 流动极光光幕特效 (Aurora Borealis)
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            const auroraWaves = [
+                { yBase: height * 0.22, amp: 38, freq: 0.003, speed: 0.6, c1: 'rgba(114, 46, 209, 0.22)', c2: 'rgba(92, 219, 211, 0.16)' },
+                { yBase: height * 0.32, amp: 45, freq: 0.0022, speed: -0.45, c1: 'rgba(255, 133, 192, 0.18)', c2: 'rgba(179, 127, 235, 0.22)' }
+            ];
+
+            auroraWaves.forEach((wave, idx) => {
+                const grad = ctx.createLinearGradient(0, wave.yBase - 90, 0, wave.yBase + 110);
+                grad.addColorStop(0, 'rgba(0,0,0,0)');
+                grad.addColorStop(0.45, isFever ? 'rgba(255, 214, 102, 0.25)' : wave.c1);
+                grad.addColorStop(0.7, isFever ? 'rgba(255, 133, 192, 0.25)' : wave.c2);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, height);
+                for (let x = 0; x <= width; x += 30) {
+                    const y = wave.yBase +
+                        Math.sin(x * wave.freq + time * wave.speed + idx) * wave.amp +
+                        Math.cos(x * wave.freq * 1.8 - time * 0.4) * (wave.amp * 0.5);
+                    ctx.lineTo(x, y);
+                }
+                ctx.lineTo(width, height);
+                ctx.closePath();
+                ctx.fill();
+            });
+            ctx.restore();
+
+            // 3. 闪烁背景繁星
+            bgStars.forEach(star => {
+                const alpha = 0.35 + 0.65 * Math.abs(Math.sin(time * 2 + star.phase));
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                if (star.isFourPoint) {
+                    drawFourPointStar(ctx, star.x, star.y, star.size * 2.4, star.size * 0.7, star.color);
+                } else {
+                    ctx.fillStyle = star.color;
+                    ctx.beginPath();
+                    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+
+            // 4. 闪烁的双子星连线 (Gemini Constellation)
+            if (geminiConstellation.length >= 10) {
+                const g = geminiConstellation;
+                const pulse = 0.35 + 0.25 * Math.sin(time * 1.8);
+                ctx.save();
+                ctx.strokeStyle = `rgba(214, 188, 250, ${pulse})`;
+                ctx.lineWidth = 1.4;
+
+                const edges = [
+                    [0, 1], // 双子星头顶连线
+                    [0, 2], [2, 3], [3, 4], [3, 5], // 左侧双子
+                    [1, 6], [6, 7], [6, 8], [8, 9]  // 右侧双子
+                ];
+
+                ctx.beginPath();
+                edges.forEach(([a, b]) => {
+                    ctx.moveTo(g[a].x, g[a].y);
+                    ctx.lineTo(g[b].x, g[b].y);
+                });
+                ctx.stroke();
+
+                // 星座节点星光
+                g.forEach((node, i) => {
+                    const r = node.main ? 7 + Math.sin(time * 3 + i) * 1.5 : 3.5;
+                    drawFourPointStar(ctx, node.x, node.y, r, r * 0.32, node.color || '#efdbff');
+                });
+                ctx.restore();
+            }
+
+            // 5. 偶发流星划过夜空
+            if (Math.random() < 0.012 && shootingStars.length < 2) {
+                shootingStars.push({
+                    x: Math.random() * width * 0.8,
+                    y: Math.random() * height * 0.35,
+                    vx: 420 + Math.random() * 250,
+                    vy: 200 + Math.random() * 140,
+                    life: 1.0
+                });
+            }
+
+            for (let i = shootingStars.length - 1; i >= 0; i--) {
+                const s = shootingStars[i];
+                s.x += s.vx * 0.016;
+                s.y += s.vy * 0.016;
+                s.life -= 0.022;
+
+                if (s.life <= 0) {
+                    shootingStars.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                const grad = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 0.18, s.y - s.vy * 0.18);
+                grad.addColorStop(0, `rgba(255, 250, 220, ${s.life})`);
+                grad.addColorStop(1, 'rgba(255, 180, 240, 0)');
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.moveTo(s.x, s.y);
+                ctx.lineTo(s.x - s.vx * 0.18, s.y - s.vy * 0.18);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 6. 底部梦幻星云地面光带
+            const groundGrad = ctx.createLinearGradient(0, height - 45, 0, height);
+            groundGrad.addColorStop(0, 'rgba(155, 107, 255, 0)');
+            groundGrad.addColorStop(1, isFever ? 'rgba(255, 133, 192, 0.35)' : 'rgba(130, 80, 220, 0.25)');
+            ctx.fillStyle = groundGrad;
+            ctx.fillRect(0, height - 45, width, 45);
+        }
+
+        // ==========================================
+        // 6. 掉落物生成、粒子特效与浮动文字
+        // ==========================================
+        const ITEM_TYPES = {
+            STAR: 'STAR',       // 发光四芒星 (+10)
+            FISH: 'FISH',       // 美味小鱼干 (+25)
+            GEMINI: 'GEMINI',   // 金色双子星 (触发彩虹狂热模式!)
+            CLOUD: 'CLOUD',     // 雷雨乌云 (扣血+晕眩)
+            YARN: 'YARN'        // 调皮毛线球 (扣血+晕眩)
+        };
+
+        let spawnTimer = 0;
+
+        function spawnFallingItem() {
+            // 随分数提高逐步增加游戏节奏
+            const difficulty = Math.min(score / 600, 1.5);
+            const r = Math.random();
+            let type = ITEM_TYPES.STAR;
+
+            if (isFever) {
+                // 狂热模式下只掉落高分星星、小鱼干和双子星，无障碍物！
+                if (r < 0.65) type = ITEM_TYPES.STAR;
+                else if (r < 0.92) type = ITEM_TYPES.FISH;
+                else type = ITEM_TYPES.GEMINI;
+            } else {
+                if (r < 0.48) type = ITEM_TYPES.STAR;
+                else if (r < 0.66) type = ITEM_TYPES.FISH;
+                else if (r < 0.74) type = ITEM_TYPES.GEMINI;
+                else if (r < 0.87) type = ITEM_TYPES.CLOUD;
+                else type = ITEM_TYPES.YARN;
+            }
+
+            const radius = type === ITEM_TYPES.GEMINI ? 24 : (type === ITEM_TYPES.FISH ? 22 : 20);
+            const margin = radius + 24;
+            const x = margin + Math.random() * (width - margin * 2);
+
+            const baseSpeed = (180 + Math.random() * 110) * (1 + difficulty * 0.45);
+            const speed = isFever ? baseSpeed * 1.25 : baseSpeed;
+
+            // 四芒星颜色随机（粉、金、冰蓝、淡紫）
+            const starPalettes = [
+                { main: '#ffd666', glow: 'rgba(255, 214, 102, 0.65)' },
+                { main: '#ff85c0', glow: 'rgba(255, 133, 192, 0.65)' },
+                { main: '#69c0ff', glow: 'rgba(105, 192, 255, 0.65)' },
+                { main: '#d3adf7', glow: 'rgba(211, 173, 247, 0.65)' }
+            ];
+
+            fallingItems.push({
+                type,
+                x,
+                y: -40,
+                radius,
+                vy: speed,
+                vx: (Math.random() - 0.5) * 35,
+                rotation: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 3,
+                palette: starPalettes[Math.floor(Math.random() * starPalettes.length)]
+            });
+        }
+
+        function createBurstParticles(x, y, colors, count = 16) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const speed = 70 + Math.random() * 190;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 40,
+                    size: 3 + Math.random() * 4.5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 1.0,
+                    decay: 1.4 + Math.random() * 0.8,
+                    isStar: Math.random() < 0.5
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#ffd666') {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                life: 1.0,
+                vy: -65
+            });
+        }
+
+        // ==========================================
+        // 7. HUD 与界面更新逻辑
+        // ==========================================
+        function updateLivesUI() {
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < maxLives; i++) {
+                const active = i < lives;
+                const span = document.createElement('span');
+                span.className = `text-base sm:text-xl transition-all duration-300 ${
+                    active ? 'scale-100 opacity-100 drop-shadow-[0_0_6px_rgba(255,133,192,0.8)]' : 'scale-75 opacity-25 grayscale'
+                }`;
+                span.textContent = '🐾';
+                livesContainer.appendChild(span);
+            }
+        }
+
+        function triggerFeverMode() {
+            isFever = true;
+            feverTimer = FEVER_DURATION;
+            feverIndicator.classList.remove('hidden');
+            feverIndicator.classList.add('flex');
+            sound.playFeverTrigger();
+            createBurstParticles(starCat.x, starCat.y - 20, ['#ff85c0', '#ffd666', '#95de64', '#5cdbd3', '#b37feb'], 32);
+            addFloatingText(starCat.x, starCat.y - 55, '🌈 彩虹狂热 x2！', '#ffd666');
+        }
+
+        function endFeverMode() {
+            isFever = false;
+            feverIndicator.classList.add('hidden');
+            feverIndicator.classList.remove('flex');
+        }
+
+        function getCatComment(finalPts) {
+            if (finalPts >= 1200) {
+                return '“喵呜——！！你简直是银河系最闪耀的捕星大师！连双子星都在为你欢呼呢✨👑”';
+            } else if (finalPts >= 600) {
+                return '“好厉害喵！星猫的兜兜里装满了亮晶晶的星星和小鱼干，今晚可以做个甜甜的彩虹梦啦～🐟🌈”';
+            } else if (finalPts >= 250) {
+                return '“呼噜呼噜～接到了好多漂亮的四芒星呢！下次再一起追逐金色的双子星吧喵！⭐🐾”';
+            } else {
+                return '“喵呜？刚才的乌云和毛线球太调皮啦！摸摸头，休息一下我们再出发去接星星吧～💫🐱”';
+            }
+        }
+
+        function startGame() {
+            sound.init();
+            sound.playMeow();
+
+            score = 0;
+            lives = maxLives;
+            fallingItems = [];
+            particles = [];
+            floatingTexts = [];
+            catTrail = [];
+            endFeverMode();
+            starCat.reset();
+
+            scoreDisplay.textContent = '0';
+            highScoreDisplay.textContent = highScore.toString();
+            updateLivesUI();
+
+            startScreen.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => startScreen.classList.add('hidden'), 300);
+
+            gameOverScreen.classList.add('hidden');
+            currentState = GAME_STATE.PLAYING;
+        }
+
+        function gameOver() {
+            currentState = GAME_STATE.GAMEOVER;
+            endFeverMode();
+            sound.playMeow();
+
+            let isNewRecord = false;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('starCatHighScore', highScore.toString());
+                isNewRecord = true;
+            }
+
+            highScoreDisplay.textContent = highScore.toString();
+            finalScoreEl.textContent = score.toString();
+            finalHighScoreEl.textContent = highScore.toString();
+            catCommentEl.textContent = getCatComment(score);
+
+            if (isNewRecord && score > 0) {
+                newRecordBadge.classList.remove('hidden');
+            } else {
+                newRecordBadge.classList.add('hidden');
+            }
+
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 8. 主循环与碰撞检测 (60fps 流畅渲染)
+        // ==========================================
+        function update(dt, time) {
+            if (shakeTimer > 0) shakeTimer -= dt;
+
+            // 狂热模式倒计时与背景持续彩虹粒子
+            if (isFever) {
+                feverTimer -= dt;
+                const pct = Math.max(0, (feverTimer / FEVER_DURATION) * 100);
+                feverBar.style.width = `${pct}%`;
+
+                if (frameCount % 4 === 0) {
+                    particles.push({
+                        x: Math.random() * width,
+                        y: -10,
+                        vx: (Math.random() - 0.5) * 60,
+                        vy: 140 + Math.random() * 120,
+                        size: 4 + Math.random() * 3,
+                        color: `hsl(${(frameCount * 10) % 360}, 100%, 75%)`,
+                        life: 1.0,
+                        decay: 0.45,
+                        isStar: true
+                    });
+                }
+
+                if (feverTimer <= 0) {
+                    endFeverMode();
+                }
+            }
+
+            // 更新星猫
+            starCat.update(dt);
+
+            // 更新拖尾
+            for (let i = catTrail.length - 1; i >= 0; i--) {
+                catTrail[i].alpha -= dt * 1.8;
+                if (catTrail[i].alpha <= 0) catTrail.splice(i, 1);
+            }
+
+            // 仅在游戏进行中生成与检测掉落物
+            if (currentState === GAME_STATE.PLAYING) {
+                const difficulty = Math.min(score / 800, 1.2);
+                const spawnInterval = isFever ? 0.24 : Math.max(0.32, 0.68 - difficulty * 0.28);
+
+                spawnTimer += dt;
+                if (spawnTimer >= spawnInterval) {
+                    spawnTimer = 0;
+                    spawnFallingItem();
+                }
+
+                // 更新掉落物并检测与星猫碰撞
+                for (let i = fallingItems.length - 1; i >= 0; i--) {
+                    const item = fallingItems[i];
+                    item.y += item.vy * dt;
+                    item.x += item.vx * dt;
+                    item.rotation += item.rotSpeed * dt;
+
+                    // 边界反弹
+                    if (item.x < item.radius + 10 || item.x > width - item.radius - 10) {
+                        item.vx *= -1;
+                    }
+
+                    // 圆形距离碰撞判定
+                    const dx = item.x - starCat.x;
+                    const dy = item.y - (starCat.y - 4);
+                    const dist = Math.hypot(dx, dy);
+                    const hitDist = item.radius + starCat.radius * 0.88;
+
+                    if (dist < hitDist) {
+                        handleItemCatch(item);
+                        fallingItems.splice(i, 1);
+                        continue;
+                    }
+
+                    // 掉出屏幕底部
+                    if (item.y > height + 50) {
+                        fallingItems.splice(i, 1);
+                    }
+                }
+            }
+
+            // 更新粒子
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 180 * dt; // 轻微重力
+                p.life -= p.decay * dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // 更新浮动得分文字
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt * 1.15;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function handleItemCatch(item) {
+            const multiplier = isFever ? 2 : 1;
+
+            if (item.type === ITEM_TYPES.STAR) {
+                const pts = 10 * multiplier;
+                score += pts;
+                scoreDisplay.textContent = score.toString();
+                starCat.happyTimer = 0.45;
+                sound.playStarCatch(isFever);
+                createBurstParticles(item.x, item.y, [item.palette.main, '#ffffff', '#ffadd2'], 14);
+                addFloatingText(item.x, item.y - 15, `+${pts}`, item.palette.main);
+            } else if (item.type === ITEM_TYPES.FISH) {
+                const pts = 25 * multiplier;
+                score += pts;
+                scoreDisplay.textContent = score.toString();
+                starCat.happyTimer = 0.65;
+                sound.playFishCatch();
+                if (Math.random() < 0.35) sound.playMeow();
+                createBurstParticles(item.x, item.y, ['#ff9c6e', '#ffd666', '#ff85c0'], 18);
+                addFloatingText(item.x, item.y - 15, `🐟 +${pts}`, '#ffadd2');
+            } else if (item.type === ITEM_TYPES.GEMINI) {
+                const pts = 50 * multiplier;
+                score += pts;
+                scoreDisplay.textContent = score.toString();
+                starCat.happyTimer = 1.0;
+                // 如果已受伤，接住双子星还能贴心恢复 1 点生命值！
+                if (lives < maxLives) {
+                    lives++;
+                    updateLivesUI();
+                    addFloatingText(item.x, item.y - 38, '💖 +1 生命', '#ff85c0');
+                }
+                triggerFeverMode();
+            } else if (item.type === ITEM_TYPES.CLOUD || item.type === ITEM_TYPES.YARN) {
+                if (isFever) {
+                    // 狂热模式下免疫伤害并震碎障碍物！
+                    createBurstParticles(item.x, item.y, ['#b37feb', '#ff85c0', '#ffffff'], 16);
+                    addFloatingText(item.x, item.y - 15, '✨ 彩虹护盾！', '#5cdbd3');
+                    return;
+                }
+
+                lives--;
+                updateLivesUI();
+                starCat.stunTimer = 0.85;
+                starCat.happyTimer = 0;
+                shakeTimer = 0.28;
+                sound.playHit();
+
+                const hitMsg = item.type === ITEM_TYPES.CLOUD ? '⛈️ 呜哇！被电到喵' : '🧶 缠住毛线球啦！';
+                createBurstParticles(item.x, item.y, ['#722ed1', '#ff4d4f', '#ffd666'], 18);
+                addFloatingText(item.x, item.y - 20, hitMsg, '#ff7875');
+
+                if (lives <= 0) {
+                    gameOver();
+                }
+            }
+        }
+
+        function draw(time) {
+            ctx.save();
+
+            // 碰撞震动偏移
+            if (shakeTimer > 0) {
+                const mag = shakeTimer * 24;
+                ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+            }
+
+            // 1. 绘制星空极光背景
+            drawBackground(time);
+
+            // 2. 绘制星猫彩虹光影拖尾
+            catTrail.forEach(t => {
+                ctx.save();
+                ctx.fillStyle = `hsla(${t.hue}, 95%, 75%, ${t.alpha * 0.45})`;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, 26 * t.alpha, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 3. 绘制所有掉落物
+            fallingItems.forEach(item => {
+                ctx.save();
+                ctx.translate(item.x, item.y);
+
+                if (item.type === ITEM_TYPES.STAR) {
+                    // 发光外晕
+                    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, item.radius * 1.5);
+                    glow.addColorStop(0, item.palette.glow);
+                    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, item.radius * 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.rotate(item.rotation);
+                    drawFourPointStar(ctx, 0, 0, item.radius, item.radius * 0.36, item.palette.main, '#ffffff');
+                } else if (item.type === ITEM_TYPES.FISH) {
+                    ctx.rotate(Math.sin(time * 5 + item.x) * 0.25);
+                    drawFishSnack(ctx, item.radius);
+                } else if (item.type === ITEM_TYPES.GEMINI) {
+                    drawGeminiTwinStars(ctx, item.radius, time);
+                } else if (item.type === ITEM_TYPES.CLOUD) {
+                    drawDarkCloud(ctx, item.radius);
+                } else if (item.type === ITEM_TYPES.YARN) {
+                    ctx.rotate(item.rotation);
+                    drawYarnBall(ctx, item.radius);
+                }
+
+                ctx.restore();
+            });
+
+            // 4. 绘制主角星猫
+            starCat.draw(ctx);
+
+            // 5. 绘制绚丽粒子特效
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                if (p.isStar) {
+                    drawFourPointStar(ctx, p.x, p.y, p.size * 1.6, p.size * 0.5, p.color);
+                } else {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+
+            // 6. 绘制浮动得分提示
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.font = 'bold 20px "ZCOOL KuaiLe", "Fredoka", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = 'rgba(20, 10, 45, 0.85)';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // 限制最大帧间隔防穿模
+            lastTime = timestamp;
+            frameCount++;
+
+            const timeInSec = timestamp / 1000;
+            update(dt, timeInSec);
+            draw(timeInSec);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 9. 响应式尺寸适配与交互事件监听 (鼠标/触摸/键盘)
+        // ==========================================
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            initBackground();
+            starCat.y = height - Math.max(85, height * 0.12);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // 鼠标移动控制
+        window.addEventListener('mousemove', (e) => {
+            if (currentState === GAME_STATE.PLAYING || currentState === GAME_STATE.MENU) {
+                starCat.targetX = e.clientX;
+            }
+        });
+
+        // 触摸拖动控制
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                starCat.targetX = e.touches[0].clientX;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                starCat.targetX = e.touches[0].clientX;
+            }
+        }, { passive: true });
+
+        // 键盘左右方向键 / A D 控制
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+        });
+
+        // 按钮点击事件
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+
+        soundToggleBtn.addEventListener('click', () => {
+            const isOn = sound.toggle();
+            soundToggleBtn.textContent = isOn ? '🔊' : '🔇';
+        });
+
+        // 页面加载完成初始化
+        window.onload = function () {
+            highScoreDisplay.textContent = highScore.toString();
+            updateLivesUI();
+            resizeCanvas();
+            starCat.reset();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>✨ 星猫24点 | Star Cat 24</title>
+    <!-- 引入圆润可爱的字体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* ==========================================
+           全局样式与星夜美学定义
+           ========================================== */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow-x: hidden;
+            background: linear-gradient(160deg, #0f1029 0%, #161336 50%, #1c1642 100%);
+            font-family: 'Noto Sans SC', 'Fredoka', sans-serif;
+            color: #f5f3ff;
+        }
+
+        .font-cute {
+            font-family: 'ZCOOL KuaiLe', 'Fredoka', 'Noto Sans SC', cursive, sans-serif;
+        }
+
+        .font-num {
+            font-family: 'Fredoka', 'Noto Sans SC', sans-serif;
+        }
+
+        /* 玻璃拟态卡片 */
+        .star-glass {
+            background: rgba(24, 20, 58, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1.5px solid rgba(196, 181, 253, 0.25);
+            box-shadow: 0 10px 32px rgba(6, 5, 22, 0.55),
+                        inset 0 0 18px rgba(167, 139, 250, 0.08);
+        }
+
+        /* 彩虹流光文字 */
+        .rainbow-text {
+            background: linear-gradient(90deg, #ff9ed2, #ffd666, #7dd3fc, #c4b5fd, #ff9ed2);
+            background-size: 220% auto;
+            color: transparent;
+            -webkit-background-clip: text;
+            background-clip: text;
+            animation: rainbowFlow 4.5s linear infinite;
+        }
+
+        @keyframes rainbowFlow {
+            0% { background-position: 0% center; }
+            100% { background-position: 220% center; }
+        }
+
+        /* 扑克牌样式 */
+        .poker-card {
+            background: linear-gradient(170deg, #ffffff 0%, #f8f5ff 100%);
+            border: 2.5px solid rgba(221, 214, 254, 0.9);
+            box-shadow: 0 10px 24px rgba(8, 5, 28, 0.55),
+                        0 3px 0 #c4b5fd;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        box-shadow 0.22s ease,
+                        border-color 0.22s ease;
+            position: relative;
+        }
+
+        .poker-card:hover {
+            transform: translateY(-6px) scale(1.02);
+            box-shadow: 0 16px 30px rgba(139, 92, 246, 0.4),
+                        0 5px 0 #a78bfa;
+        }
+
+        .poker-card:active {
+            transform: translateY(-1px) scale(0.98);
+        }
+
+        /* 合成星卡样式 */
+        .star-result-card {
+            background: linear-gradient(145deg, #2e1d63 0%, #432482 55%, #2b2166 100%);
+            border: 2.5px solid #f9a8d4;
+            box-shadow: 0 10px 28px rgba(236, 72, 153, 0.35),
+                        inset 0 0 22px rgba(167, 139, 250, 0.35),
+                        0 4px 0 #7e22ce;
+            color: #ffffff;
+        }
+
+        .star-result-card:hover {
+            transform: translateY(-6px) scale(1.03);
+            box-shadow: 0 16px 34px rgba(244, 114, 182, 0.55),
+                        inset 0 0 26px rgba(251, 207, 232, 0.45),
+                        0 5px 0 #9333ea;
+        }
+
+        /* 选中态彩虹星光边框 */
+        .card-selected {
+            transform: translateY(-12px) scale(1.05) !important;
+            border-color: #fde047 !important;
+            box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.45),
+                        0 0 28px rgba(244, 114, 182, 0.8),
+                        0 16px 32px rgba(8, 5, 28, 0.6) !important;
+            z-index: 10;
+        }
+
+        /* 运算符按钮 */
+        .op-btn {
+            background: linear-gradient(145deg, rgba(49, 46, 129, 0.85), rgba(30, 27, 75, 0.9));
+            border: 2px solid rgba(196, 181, 253, 0.4);
+            box-shadow: 0 5px 0 rgba(17, 12, 46, 0.9), 0 8px 18px rgba(0, 0, 0, 0.35);
+            transition: all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .op-btn:hover {
+            transform: translateY(-2px) scale(1.05);
+            border-color: #f9a8d4;
+            background: linear-gradient(145deg, rgba(88, 28, 135, 0.9), rgba(49, 46, 129, 0.95));
+        }
+
+        .op-btn:active {
+            transform: translateY(3px) scale(0.96);
+            box-shadow: 0 2px 0 rgba(17, 12, 46, 0.9);
+        }
+
+        .op-selected {
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 55%, #38bdf8 100%) !important;
+            border-color: #fef08a !important;
+            color: #ffffff !important;
+            transform: translateY(-3px) scale(1.08) !important;
+            box-shadow: 0 0 20px rgba(236, 72, 153, 0.65), 0 5px 0 rgba(76, 29, 149, 0.9) !important;
+        }
+
+        /* 合并弹出与错误抖动动画 */
+        @keyframes mergePop {
+            0% { transform: scale(0.55) rotate(-6deg); opacity: 0.3; }
+            65% { transform: scale(1.1) rotate(2deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-merge {
+            animation: mergePop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-9px) rotate(-2deg); }
+            40% { transform: translateX(9px) rotate(2deg); }
+            60% { transform: translateX(-6px) rotate(-1deg); }
+            80% { transform: translateX(6px) rotate(1deg); }
+        }
+        .animate-shake {
+            animation: gentleShake 0.45s ease-in-out;
+        }
+
+        @keyframes victoryGlow {
+            0%, 100% { box-shadow: 0 0 24px rgba(250, 204, 21, 0.7), 0 0 48px rgba(244, 114, 182, 0.5); }
+            50% { box-shadow: 0 0 38px rgba(250, 204, 21, 1), 0 0 68px rgba(56, 189, 248, 0.7); }
+        }
+        .card-victory {
+            border-color: #fde047 !important;
+            animation: victoryGlow 1.4s ease-in-out infinite;
+        }
+
+        /* 分数显示样式 */
+        .fraction-display {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            line-height: 1.05;
+        }
+        .fraction-bar {
+            width: 100%;
+            min-width: 28px;
+            height: 2.5px;
+            background: currentColor;
+            border-radius: 99px;
+            margin: 3px 0;
+        }
+
+        /* 气泡小三角 */
+        .speech-arrow::before {
+            content: '';
+            position: absolute;
+            left: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-top: 7px solid transparent;
+            border-bottom: 7px solid transparent;
+            border-right: 8px solid rgba(196, 181, 253, 0.35);
+        }
+
+        /* 自定义数字输入框隐藏上下箭头 */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen flex flex-col justify-between">
+
+    <!-- 背景动态星空 + 胜利礼花画布 -->
+    <canvas id="starCanvas" class="fixed inset-0 w-full h-full z-0 pointer-events-none"></canvas>
+
+    <!-- =========================================================
+         顶部导航与状态栏
+         ========================================================= -->
+    <header class="relative z-20 w-full max-w-5xl mx-auto px-3 pt-3 sm:px-5 sm:pt-4">
+        <div class="star-glass rounded-2xl sm:rounded-full px-3.5 py-2.5 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <!-- 左侧：标题与核心计数 -->
+            <div class="flex items-center gap-3 sm:gap-4">
+                <h1 class="font-cute text-xl sm:text-2xl font-bold rainbow-text tracking-wide flex items-center gap-1.5">
+                    <span>✨</span><span>星猫24点</span>
+                </h1>
+                <div class="flex items-center gap-2 text-xs sm:text-sm">
+                    <div class="px-2.5 py-1 rounded-full bg-indigo-950/80 border border-purple-400/30 flex items-center gap-1" title="当前得分">
+                        <span>⭐</span>
+                        <span id="scoreVal" class="font-num font-bold text-yellow-300">0</span>
+                    </div>
+                    <div class="px-2.5 py-1 rounded-full bg-indigo-950/80 border border-pink-400/30 flex items-center gap-1" title="当前连胜">
+                        <span>🔥</span>
+                        <span id="streakVal" class="font-num font-bold text-pink-300">0</span>
+                    </div>
+                    <div class="px-2.5 py-1 rounded-full bg-indigo-950/80 border border-cyan-400/30 flex items-center gap-1" title="计时器">
+                        <span>⏱️</span>
+                        <span id="timerVal" class="font-num font-bold text-cyan-200">00:00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：模式切换与工具按钮 -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <!-- 牌库范围切换 -->
+                <select id="rangeSelect" class="bg-indigo-950/90 border border-purple-400/35 text-purple-100 text-xs sm:text-sm rounded-full px-2.5 py-1.5 outline-none cursor-pointer hover:border-pink-300/60 transition">
+                    <option value="10">经典 1-10</option>
+                    <option value="13">扑克 1-13</option>
+                </select>
+
+                <!-- 计时模式切换 -->
+                <select id="modeSelect" class="bg-indigo-950/90 border border-purple-400/35 text-purple-100 text-xs sm:text-sm rounded-full px-2.5 py-1.5 outline-none cursor-pointer hover:border-pink-300/60 transition">
+                    <option value="casual">休闲模式</option>
+                    <option value="timed">限时挑战 90s</option>
+                </select>
+
+                <!-- 自定义出题按钮 -->
+                <button id="btnCustom" class="px-3 py-1.5 rounded-full bg-purple-800/70 hover:bg-pink-600/75 border border-purple-300/40 text-xs sm:text-sm font-medium text-white transition cursor-pointer active:scale-95">
+                    🎴 自定义出题
+                </button>
+
+                <!-- 音效开关 -->
+                <button id="btnSound" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-indigo-950/85 hover:bg-purple-800/80 border border-purple-300/35 flex items-center justify-center text-sm sm:text-base transition cursor-pointer active:scale-95" title="切换音效">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         核心游戏舞台（知鱼看板 + 扑克牌区 + 运算符 + 操作栏）
+         ========================================================= -->
+    <main class="relative z-10 flex-1 w-full max-w-4xl mx-auto px-3 py-3 sm:px-5 sm:py-4 flex flex-col justify-center gap-3.5 sm:gap-5">
+
+        <!-- 1. 知鱼陪伴看板与气泡对话 -->
+        <section class="flex items-center justify-center gap-3 sm:gap-4 max-w-2xl mx-auto w-full">
+            <!-- 知鱼头像（GitHub Raw -> jsDelivr -> Inline SVG 三重兜底） -->
+            <div id="mascotWrap" class="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-full p-0.5 bg-gradient-to-tr from-pink-400 via-purple-400 to-amber-300 shadow-[0_0_20px_rgba(236,72,153,0.45)] cursor-pointer transition-transform hover:scale-105 active:scale-95" title="戳戳知鱼喵">
+                <div id="mascotAvatar" class="w-full h-full rounded-full overflow-hidden bg-white/95 flex items-center justify-center"></div>
+            </div>
+
+            <!-- 傲娇星猫对话气泡 -->
+            <div class="relative flex-1 star-glass rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 speech-arrow">
+                <div class="flex items-center justify-between gap-2 mb-0.5">
+                    <span class="text-xs font-bold text-pink-300 tracking-wide">✦ 知鱼 · 星猫裁判</span>
+                    <span id="puzzleTag" class="text-[11px] px-2 py-0.5 rounded-full bg-purple-900/80 border border-purple-400/30 text-purple-200">经典 1-10</span>
+                </div>
+                <p id="mascotSpeech" class="text-xs sm:text-sm text-purple-50 leading-relaxed">
+                    “哼，区区24点才难不倒六月呢！快选一张牌、点个运算符、再选另一张牌把它们合体吧喵～”
+                </p>
+            </div>
+        </section>
+
+        <!-- 2. 扑克牌与合成星卡区 -->
+        <section class="w-full flex flex-col items-center">
+            <!-- 胜利/提示横幅（动态显示） -->
+            <div id="statusBanner" class="hidden mb-3 px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium border shadow-lg transition-all"></div>
+
+            <!-- 4 张卡牌网格 -->
+            <div id="cardsContainer" class="w-full flex flex-wrap items-center justify-center gap-3 sm:gap-5 min-h-[148px] sm:min-h-[188px] py-2">
+                <!-- 由 JS 动态渲染卡牌 -->
+            </div>
+        </section>
+
+        <!-- 3. 四则运算符选择区 -->
+        <section class="flex flex-col items-center gap-2">
+            <div class="flex items-center justify-center gap-3 sm:gap-5">
+                <button class="op-btn w-14 h-12 sm:w-16 sm:h-14 rounded-2xl text-2xl sm:text-3xl font-bold text-purple-100 flex items-center justify-center cursor-pointer" data-op="+" title="加 (+)">+</button>
+                <button class="op-btn w-14 h-12 sm:w-16 sm:h-14 rounded-2xl text-2xl sm:text-3xl font-bold text-purple-100 flex items-center justify-center cursor-pointer" data-op="-" title="减 (-)">−</button>
+                <button class="op-btn w-14 h-12 sm:w-16 sm:h-14 rounded-2xl text-2xl sm:text-3xl font-bold text-purple-100 flex items-center justify-center cursor-pointer" data-op="*" title="乘 (*)">×</button>
+                <button class="op-btn w-14 h-12 sm:w-16 sm:h-14 rounded-2xl text-2xl sm:text-3xl font-bold text-purple-100 flex items-center justify-center cursor-pointer" data-op="/" title="除 (/)">÷</button>
+            </div>
+            <div class="text-[11px] sm:text-xs text-purple-300/75 hidden sm:block">
+                快捷键：数字 <kbd class="px-1.5 py-0.5 rounded bg-indigo-950 border border-purple-400/30 text-purple-200">1-4</kbd> 选牌 ·
+                <kbd class="px-1.5 py-0.5 rounded bg-indigo-950 border border-purple-400/30 text-purple-200">+ - * /</kbd> 运算 ·
+                <kbd class="px-1.5 py-0.5 rounded bg-indigo-950 border border-purple-400/30 text-purple-200">Z</kbd> 撤销 ·
+                <kbd class="px-1.5 py-0.5 rounded bg-indigo-950 border border-purple-400/30 text-purple-200">R</kbd> 重置 ·
+                <kbd class="px-1.5 py-0.5 rounded bg-indigo-950 border border-purple-400/30 text-purple-200">H</kbd> 提示
+            </div>
+        </section>
+
+        <!-- 4. 底部操作按钮区 -->
+        <section class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5">
+            <button id="btnUndo" class="star-glass hover:bg-purple-800/70 active:scale-95 transition px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium text-purple-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                <span>↩️</span><span>撤销</span>
+            </button>
+            <button id="btnReset" class="star-glass hover:bg-purple-800/70 active:scale-95 transition px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium text-purple-100 flex items-center gap-1.5 cursor-pointer">
+                <span>🔄</span><span>重置本局</span>
+            </button>
+            <button id="btnHint" class="star-glass hover:bg-amber-600/50 border-amber-300/40 active:scale-95 transition px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-1.5 cursor-pointer">
+                <span>💡</span><span id="hintBtnText">猫猫提示</span>
+            </button>
+            <button id="btnNext" class="bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 hover:brightness-110 active:scale-95 transition px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold text-white shadow-lg border border-pink-200/50 flex items-center gap-1.5 cursor-pointer">
+                <span>✨</span><span id="nextBtnText">换一题</span>
+            </button>
+        </section>
+    </main>
+
+    <!-- 底部轻量版权/装饰条 -->
+    <footer class="relative z-10 text-center pb-2.5 text-[11px] text-purple-300/50">
+        ✦ 精确分数运算引擎 · 保证每局必有解 ✦
+    </footer>
+
+    <!-- =========================================================
+         自定义出题 & 求解器弹窗 Modal
+         ========================================================= -->
+    <div id="customModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="star-glass rounded-3xl max-w-md w-full p-5 sm:p-6 relative">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-cute text-xl sm:text-2xl rainbow-text flex items-center gap-2">
+                    <span>🎴</span> 自定义出题 / 算24点
+                </h2>
+                <button id="closeCustomModal" class="w-8 h-8 rounded-full bg-purple-900/70 hover:bg-pink-600/80 text-white flex items-center justify-center cursor-pointer transition">✕</button>
+            </div>
+
+            <p class="text-xs sm:text-sm text-purple-200/90 mb-4">
+                输入任意 4 个数字（1 ~ 13），让本喵帮你验证有没有解，或者直接拿来挑战喵！
+            </p>
+
+            <!-- 4 个数字输入框 -->
+            <div class="grid grid-cols-4 gap-2.5 mb-4">
+                <input id="customNum0" type="number" min="1" max="13" value="3" class="font-num text-center text-xl font-bold py-3 rounded-2xl bg-indigo-950/90 border-2 border-purple-400/40 focus:border-pink-400 text-white outline-none">
+                <input id="customNum1" type="number" min="1" max="13" value="3" class="font-num text-center text-xl font-bold py-3 rounded-2xl bg-indigo-950/90 border-2 border-purple-400/40 focus:border-pink-400 text-white outline-none">
+                <input id="customNum2" type="number" min="1" max="13" value="8" class="font-num text-center text-xl font-bold py-3 rounded-2xl bg-indigo-950/90 border-2 border-purple-400/40 focus:border-pink-400 text-white outline-none">
+                <input id="customNum3" type="number" min="1" max="13" value="8" class="font-num text-center text-xl font-bold py-3 rounded-2xl bg-indigo-950/90 border-2 border-purple-400/40 focus:border-pink-400 text-white outline-none">
+            </div>
+
+            <!-- 求解结果显示框 -->
+            <div id="customResultBox" class="hidden mb-4 p-3.5 rounded-2xl bg-indigo-950/80 border border-purple-400/30 text-sm text-center"></div>
+
+            <!-- 弹窗操作按钮 -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button id="btnCustomSolve" class="star-glass hover:bg-purple-800/70 py-2.5 px-4 rounded-full text-sm font-medium text-amber-200 border-amber-300/40 cursor-pointer transition active:scale-95">
+                    🔍 让本喵算答案
+                </button>
+                <button id="btnCustomPlay" class="bg-gradient-to-r from-pink-500 to-purple-500 hover:brightness-110 py-2.5 px-4 rounded-full text-sm font-bold text-white cursor-pointer transition active:scale-95 shadow-md">
+                    🎮 直接玩这组牌
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         限时挑战结算弹窗 Modal
+         ========================================================= -->
+    <div id="timedOverModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="star-glass rounded-3xl max-w-sm w-full p-6 text-center">
+            <div class="text-4xl mb-2">⏰✨🐱</div>
+            <h2 class="font-cute text-2xl sm:text-3xl rainbow-text mb-2">限时挑战结束！</h2>
+            <p id="timedOverText" class="text-sm text-purple-200 mb-5">
+                90 秒内你一共解出了 0 道题，本喵已经把你的高光战绩记在小本本上啦！
+            </p>
+            <div class="flex justify-around bg-indigo-950/80 rounded-2xl p-3.5 mb-5 border border-purple-400/30">
+                <div>
+                    <div class="text-xs text-purple-300">最终得分</div>
+                    <div id="finalTimedScore" class="font-num text-2xl font-bold text-yellow-300">0</div>
+                </div>
+                <div class="w-[1px] bg-purple-400/30"></div>
+                <div>
+                    <div class="text-xs text-purple-300">最高连胜</div>
+                    <div id="finalTimedStreak" class="font-num text-2xl font-bold text-pink-300">0</div>
+                </div>
+            </div>
+            <button id="btnTimedRestart" class="w-full bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 py-3 rounded-full font-bold text-white shadow-lg cursor-pointer hover:brightness-110 active:scale-95 transition">
+                🌈 再来一局限时挑战！
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. 精确分数运算引擎 (Exact Rational / Fraction Arithmetic)
+         *    彻底杜绝浮点误差，完美支持 8 ÷ (3 - 8 ÷ 3) = 24 等经典分数题
+         * ============================================================================
+         */
+        class Fraction {
+            constructor(num, den = 1) {
+                if (den === 0) throw new Error('Division by zero');
+                if (den < 0) {
+                    num = -num;
+                    den = -den;
+                }
+                const g = Fraction.gcd(Math.abs(num), Math.abs(den));
+                this.num = num / g;
+                this.den = den / g;
+            }
+
+            static gcd(a, b) {
+                while (b !== 0) {
+                    const t = a % b;
+                    a = b;
+                    b = t;
+                }
+                return a || 1;
+            }
+
+            add(o) { return new Fraction(this.num * o.den + o.num * this.den, this.den * o.den); }
+            sub(o) { return new Fraction(this.num * o.den - o.num * this.den, this.den * o.den); }
+            mul(o) { return new Fraction(this.num * o.num, this.den * o.den); }
+            div(o) {
+                if (o.num === 0) return null;
+                return new Fraction(this.num * o.den, this.den * o.num);
+            }
+
+            equalsInt(n) { return this.den === 1 && this.num === n; }
+            isInteger() { return this.den === 1; }
+            toString() { return this.den === 1 ? `${this.num}` : `${this.num}/${this.den}`; }
+        }
+
+        /**
+         * ============================================================================
+         * 2. 24点递归精确求解器 (带优雅括号与“第一步提示”提取)
+         * ============================================================================
+         */
+        const OP_SYMBOLS = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+        const OP_PREC = { '+': 1, '-': 1, '*': 2, '/': 2 };
+
+        function formatExpr(left, right, op) {
+            const prec = OP_PREC[op];
+            const sym = OP_SYMBOLS[op];
+            const lStr = left.prec < prec ? `(${left.expr})` : left.expr;
+            let rNeedsParen = right.prec < prec;
+            if ((op === '-' || op === '/') && right.prec === prec) {
+                rNeedsParen = true;
+            }
+            const rStr = rNeedsParen ? `(${right.expr})` : right.expr;
+            return `${lStr} ${sym} ${rStr}`;
+        }
+
+        function solve24(nums) {
+            const initialNodes = nums.map(n => ({
+                val: new Fraction(n, 1),
+                expr: `${n}`,
+                prec: 3,
+                firstStep: null
+            }));
+
+            function dfs(nodes) {
+                if (nodes.length === 1) {
+                    if (nodes[0].val.equalsInt(24)) {
+                        return {
+                            expr: `${nodes[0].expr} = 24`,
+                            firstStep: nodes[0].firstStep
+                        };
+                    }
+                    return null;
+                }
+
+                for (let i = 0; i < nodes.length; i++) {
+                    for (let j = i + 1; j < nodes.length; j++) {
+                        const a = nodes[i];
+                        const b = nodes[j];
+                        const rest = [];
+                        for (let k = 0; k < nodes.length; k++) {
+                            if (k !== i && k !== j) rest.push(nodes[k]);
+                        }
+
+                        // 构建所有可能的二元运算候选
+                        const candidates = [
+                            { l: a, r: b, op: '+', val: a.val.add(b.val) },
+                            { l: a, r: b, op: '*', val: a.val.mul(b.val) },
+                            { l: a, r: b, op: '-', val: a.val.sub(b.val) },
+                            { l: b, r: a, op: '-', val: b.val.sub(a.val) }
+                        ];
+
+                        if (b.val.num !== 0) {
+                            candidates.push({ l: a, r: b, op: '/', val: a.val.div(b.val) });
+                        }
+                        if (a.val.num !== 0) {
+                            candidates.push({ l: b, r: a, op: '/', val: b.val.div(a.val) });
+                        }
+
+                        for (const c of candidates) {
+                            if (!c.val) continue;
+                            // 如果两个操作数都是初始牌，记录这一步作为智能第一步提示
+                            const stepLabel = (!c.l.firstStep && !c.r.firstStep)
+                                ? `${c.l.val.toString()} ${OP_SYMBOLS[c.op]} ${c.r.val.toString()} = ${c.val.toString()}`
+                                : (c.l.firstStep || c.r.firstStep);
+
+                            const nextNode = {
+                                val: c.val,
+                                expr: formatExpr(c.l, c.r, c.op),
+                                prec: OP_PREC[c.op],
+                                firstStep: stepLabel
+                            };
+
+                            const res = dfs([...rest, nextNode]);
+                            if (res) return res;
+                        }
+                    }
+                }
+                return null;
+            }
+
+            return dfs(initialNodes);
+        }
+
+        /**
+         * ============================================================================
+         * 3. Web Audio API 可爱合成音效引擎
+         * ============================================================================
+         */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) {
+                    this.init();
+                    this.playClick();
+                }
+                return this.enabled;
+            }
+
+            playClick(freq = 640) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.18, now + 0.06);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.09, now + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            }
+
+            playMerge() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [587.33, 880].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.055);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.055);
+                    gain.gain.linearRampToValueAtTime(0.11, now + i * 0.055 + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.18);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.055);
+                    osc.stop(now + i * 0.055 + 0.19);
+                });
+            }
+
+            playVictory() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now + i * 0.065);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.065);
+                    gain.gain.linearRampToValueAtTime(0.12, now + i * 0.065 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.065);
+                    osc.stop(now + i * 0.065 + 0.36);
+                });
+            }
+
+            playError() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(240, now);
+                osc.frequency.linearRampToValueAtTime(160, now + 0.2);
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.23);
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        /**
+         * ============================================================================
+         * 4. 背景星空 + 胜利礼花 Canvas 动画
+         * ============================================================================
+         */
+        const starCanvas = document.getElementById('starCanvas');
+        const starCtx = starCanvas.getContext('2d');
+        let bgStars = [];
+        let confetti = [];
+
+        function resizeStarCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            starCanvas.width = window.innerWidth * dpr;
+            starCanvas.height = window.innerHeight * dpr;
+            starCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            bgStars = [];
+            const count = Math.floor((window.innerWidth * window.innerHeight) / 9500);
+            const colors = ['#ffffff', '#fde68a', '#fbcfe8', '#bae6fd', '#ddd6fe'];
+            for (let i = 0; i < count; i++) {
+                bgStars.push({
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight,
+                    size: Math.random() * 2.2 + 0.8,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 0.5 + Math.random() * 1.4,
+                    color: colors[i % colors.length],
+                    fourPoint: Math.random() < 0.28
+                });
+            }
+        }
+
+        function drawFourPointStar(ctx, x, y, r, color) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const rad = i % 2 === 0 ? r * 2.1 : r * 0.55;
+                const ang = (i * Math.PI) / 4;
+                const px = Math.cos(ang) * rad;
+                const py = Math.sin(ang) * rad;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function spawnConfettiBurst() {
+            const cx = window.innerWidth / 2;
+            const cy = window.innerHeight * 0.45;
+            const colors = ['#ff85c0', '#fde047', '#7dd3fc', '#c4b5fd', '#6ee7b7', '#ffffff'];
+            for (let i = 0; i < 55; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 130 + Math.random() * 320;
+                confetti.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 120,
+                    size: 3 + Math.random() * 4.5,
+                    color: colors[i % colors.length],
+                    life: 1,
+                    decay: 0.65 + Math.random() * 0.55,
+                    star: Math.random() < 0.55
+                });
+            }
+        }
+
+        function animateStarCanvas(ts) {
+            const t = ts * 0.001;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            starCtx.clearRect(0, 0, w, h);
+
+            // 背景闪烁繁星
+            for (const s of bgStars) {
+                const alpha = 0.25 + 0.75 * Math.abs(Math.sin(t * s.speed + s.phase));
+                starCtx.save();
+                starCtx.globalAlpha = alpha;
+                if (s.fourPoint) {
+                    drawFourPointStar(starCtx, s.x, s.y, s.size, s.color);
+                } else {
+                    starCtx.fillStyle = s.color;
+                    starCtx.beginPath();
+                    starCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                    starCtx.fill();
+                }
+                starCtx.restore();
+            }
+
+            // 胜利星光礼花
+            for (let i = confetti.length - 1; i >= 0; i--) {
+                const p = confetti[i];
+                p.x += p.vx * 0.016;
+                p.y += p.vy * 0.016;
+                p.vy += 260 * 0.016;
+                p.life -= p.decay * 0.016;
+                if (p.life <= 0) {
+                    confetti.splice(i, 1);
+                    continue;
+                }
+                starCtx.save();
+                starCtx.globalAlpha = Math.max(0, p.life);
+                if (p.star) {
+                    drawFourPointStar(starCtx, p.x, p.y, p.size * 0.85, p.color);
+                } else {
+                    starCtx.fillStyle = p.color;
+                    starCtx.beginPath();
+                    starCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    starCtx.fill();
+                }
+                starCtx.restore();
+            }
+
+            requestAnimationFrame(animateStarCanvas);
+        }
+
+        /**
+         * ============================================================================
+         * 5. 知鱼头像加载（三重兜底）与傲娇语音反馈
+         * ============================================================================
+         */
+        function loadMascotAvatar() {
+            const container = document.getElementById('mascotAvatar');
+            const img = document.createElement('img');
+            img.alt = '知鱼';
+            img.className = 'w-full h-full object-cover';
+            img.dataset.step = '0';
+            img.src = 'https://raw.githubusercontent.com/June-szmy/PodChat/main/avatar/Gemini.png';
+
+            img.onerror = function () {
+                if (this.dataset.step === '0') {
+                    this.dataset.step = '1';
+                    this.src = 'https://cdn.jsdelivr.net/gh/June-szmy/PodChat@main/avatar/Gemini.png';
+                } else {
+                    // 离线内联可爱星猫 SVG 兜底
+                    container.innerHTML = `
+                        <svg viewBox="0 0 64 64" class="w-full h-full bg-indigo-950">
+                            <circle cx="32" cy="34" r="22" fill="#8fa2ff"/>
+                            <polygon points="14,22 20,8 28,18" fill="#8fa2ff"/>
+                            <polygon points="50,22 44,8 36,18" fill="#8fa2ff"/>
+                            <circle cx="32" cy="36" r="16" fill="#fff5f2"/>
+                            <circle cx="25" cy="35" r="3.5" fill="#d9468f"/>
+                            <circle cx="39" cy="35" r="3.5" fill="#eab308"/>
+                            <path d="M29,42 Q32,45 35,42" stroke="#d97e8a" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        </svg>
+                    `;
+                }
+            };
+            container.appendChild(img);
+        }
+
+        const mascotSpeechEl = document.getElementById('mascotSpeech');
+        let idleSeconds = 0;
+
+        function setMascotSpeech(text) {
+            mascotSpeechEl.textContent = `“${text}”`;
+            idleSeconds = 0;
+        }
+
+        /**
+         * ============================================================================
+         * 6. 游戏核心状态与卡牌交互逻辑
+         * ============================================================================
+         */
+        const SUITS = [
+            { sym: '♠', color: 'text-slate-800' },
+            { sym: '♥', color: 'text-rose-500' },
+            { sym: '♣', color: 'text-slate-800' },
+            { sym: '♦', color: 'text-rose-500' }
+        ];
+
+        const RANK_LABELS = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+
+        let game = {
+            rangeMax: 10,         // 10 或 13
+            mode: 'casual',       // 'casual' 或 'timed'
+            score: 0,
+            streak: 0,
+            bestStreak: 0,
+            solvedCount: 0,
+            initialCards: [],
+            cards: [],
+            history: [],          // 撤销栈
+            selectedCardIdx: null,
+            selectedOp: null,
+            solution: null,
+            hintLevel: 0,         // 0=未提示, 1=已给第一步, 2=已给完整答案
+            roundSolved: false,
+            roundStartTime: Date.now(),
+            elapsedSec: 0,
+            timedLeft: 90,
+            timerInterval: null,
+            lastMergedId: null
+        };
+
+        const cardsContainer = document.getElementById('cardsContainer');
+        const statusBanner = document.getElementById('statusBanner');
+        const scoreVal = document.getElementById('scoreVal');
+        const streakVal = document.getElementById('streakVal');
+        const timerVal = document.getElementById('timerVal');
+        const btnUndo = document.getElementById('btnUndo');
+        const hintBtnText = document.getElementById('hintBtnText');
+        const nextBtnText = document.getElementById('nextBtnText');
+        const puzzleTag = document.getElementById('puzzleTag');
+
+        function formatTime(sec) {
+            const s = Math.max(0, Math.floor(sec));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+        }
+
+        function startTimerLoop() {
+            clearInterval(game.timerInterval);
+            game.timerInterval = setInterval(() => {
+                // 挂机 15 秒知鱼打哈欠
+                if (!game.roundSolved) {
+                    idleSeconds++;
+                    if (idleSeconds === 15) {
+                        setMascotSpeech('呼啊……（打了个小哈欠）六月盯着牌看了好久哦，实在卡壳的话可以点“猫猫提示”，本喵才不会笑你呢～');
+                    }
+                }
+
+                if (game.mode === 'casual') {
+                    if (!game.roundSolved) {
+                        game.elapsedSec++;
+                        timerVal.textContent = formatTime(game.elapsedSec);
+                    }
+                } else {
+                    if (game.timedLeft > 0) {
+                        game.timedLeft--;
+                        timerVal.textContent = formatTime(game.timedLeft);
+                        if (game.timedLeft <= 10) {
+                            timerVal.classList.add('text-rose-400');
+                        }
+                        if (game.timedLeft === 0) {
+                            endTimedChallenge();
+                        }
+                    }
+                }
+            }, 1000);
+        }
+
+        function endTimedChallenge() {
+            clearInterval(game.timerInterval);
+            sfx.playVictory();
+            document.getElementById('finalTimedScore').textContent = game.score;
+            document.getElementById('finalTimedStreak').textContent = game.bestStreak;
+            document.getElementById('timedOverText').textContent =
+                `90 秒内你一共解出了 ${game.solvedCount} 道题！本喵已经把你的高光战绩记在星光小本本上啦～`;
+            document.getElementById('timedOverModal').classList.remove('hidden');
+        }
+
+        function generateSolvableHand(maxVal) {
+            let nums, sol;
+            do {
+                nums = [
+                    Math.floor(Math.random() * maxVal) + 1,
+                    Math.floor(Math.random() * maxVal) + 1,
+                    Math.floor(Math.random() * maxVal) + 1,
+                    Math.floor(Math.random() * maxVal) + 1
+                ];
+                sol = solve24(nums);
+            } while (!sol);
+            return { nums, sol };
+        }
+
+        function dealNewRound(customNums = null, customSol = null) {
+            let nums, sol;
+            if (customNums && customSol) {
+                nums = customNums;
+                sol = customSol;
+                puzzleTag.textContent = '自定义牌局';
+            } else {
+                const res = generateSolvableHand(game.rangeMax);
+                nums = res.nums;
+                sol = res.sol;
+                puzzleTag.textContent = game.rangeMax === 10 ? '经典 1-10' : '扑克 1-13';
+            }
+
+            // 随机分配 4 种不重复花色
+            const shuffledSuits = [...SUITS].sort(() => Math.random() - 0.5);
+            game.initialCards = nums.map((n, idx) => ({
+                id: `init_${idx}_${Date.now()}`,
+                val: new Fraction(n, 1),
+                isMerged: false,
+                suit: shuffledSuits[idx],
+                formula: null
+            }));
+
+            game.cards = game.initialCards.map(c => ({ ...c }));
+            game.history = [];
+            game.selectedCardIdx = null;
+            game.selectedOp = null;
+            game.solution = sol;
+            game.hintLevel = 0;
+            game.roundSolved = false;
+            game.roundStartTime = Date.now();
+            game.lastMergedId = null;
+            idleSeconds = 0;
+
+            if (game.mode === 'casual') {
+                game.elapsedSec = 0;
+                timerVal.textContent = '00:00';
+                timerVal.classList.remove('text-rose-400');
+            }
+
+            hideBanner();
+            hintBtnText.textContent = '猫猫提示';
+            nextBtnText.textContent = '换一题';
+            updateOpButtonsUI();
+            renderCards();
+        }
+
+        function showBanner(text, type = 'info') {
+            statusBanner.classList.remove('hidden', 'bg-emerald-900/80', 'border-emerald-300/50', 'text-emerald-100', 'bg-amber-900/80', 'border-amber-300/50', 'text-amber-100', 'bg-rose-900/80', 'border-rose-300/50', 'text-rose-100');
+            if (type === 'success') {
+                statusBanner.classList.add('bg-emerald-900/80', 'border-emerald-300/50', 'text-emerald-100');
+            } else if (type === 'error') {
+                statusBanner.classList.add('bg-rose-900/80', 'border-rose-300/50', 'text-rose-100');
+            } else {
+                statusBanner.classList.add('bg-amber-900/80', 'border-amber-300/50', 'text-amber-100');
+            }
+            statusBanner.textContent = text;
+        }
+
+        function hideBanner() {
+            statusBanner.classList.add('hidden');
+        }
+
+        function updateOpButtonsUI() {
+            document.querySelectorAll('.op-btn').forEach(btn => {
+                btn.classList.toggle('op-selected', btn.dataset.op === game.selectedOp);
+            });
+        }
+
+        function renderCardValueHTML(frac) {
+            if (frac.isInteger()) {
+                return `<span class="font-num text-4xl sm:text-5xl font-bold leading-none">${frac.num}</span>`;
+            }
+            return `
+                <div class="fraction-display font-num font-bold text-2xl sm:text-3xl">
+                    <span>${frac.num}</span>
+                    <span class="fraction-bar"></span>
+                    <span>${frac.den}</span>
+                </div>
+            `;
+        }
+
+        function renderCards(shakeOnFail = false) {
+            cardsContainer.innerHTML = '';
+            btnUndo.disabled = game.history.length === 0 || game.roundSolved;
+
+            game.cards.forEach((card, idx) => {
+                const el = document.createElement('button');
+                el.type = 'button';
+                const isSelected = game.selectedCardIdx === idx;
+                const isJustMerged = card.id === game.lastMergedId;
+                const isWinCard = game.roundSolved && game.cards.length === 1;
+
+                el.className = `w-[74px] h-[112px] sm:w-[116px] sm:h-[164px] rounded-2xl flex flex-col items-center justify-center cursor-pointer outline-none ${
+                    card.isMerged ? 'star-result-card' : 'poker-card'
+                } ${isSelected ? 'card-selected' : ''} ${isJustMerged ? 'animate-merge' : ''} ${isWinCard ? 'card-victory' : ''} ${shakeOnFail ? 'animate-shake' : ''}`;
+
+                if (card.isMerged) {
+                    // 合成星卡渲染
+                    el.innerHTML = `
+                        <span class="absolute top-2 left-2.5 text-[10px] sm:text-xs text-pink-200/90 font-bold">✦ 星卡</span>
+                        <span class="absolute top-2 right-2.5 text-[10px] sm:text-xs text-purple-200/70 font-num">[${idx + 1}]</span>
+                        <div class="text-white drop-shadow">${renderCardValueHTML(card.val)}</div>
+                        <span class="absolute bottom-2 px-2 py-0.5 rounded-full bg-indigo-950/75 border border-pink-300/30 text-[10px] sm:text-xs text-pink-200 max-w-[90%] truncate font-num">${card.formula}</span>
+                    `;
+                } else {
+                    // 经典扑克牌渲染（人头牌同时标清数值，绝不混淆）
+                    const n = card.val.num;
+                    const rank = RANK_LABELS[n] || `${n}`;
+                    const showNumericBadge = Boolean(RANK_LABELS[n]);
+                    el.innerHTML = `
+                        <div class="absolute top-1.5 left-2 flex flex-col items-center leading-none ${card.suit.color}">
+                            <span class="font-num font-bold text-xs sm:text-sm">${rank}</span>
+                            <span class="text-[11px] sm:text-xs">${card.suit.sym}</span>
+                        </div>
+                        <span class="absolute top-1.5 right-2 text-[10px] text-slate-400 font-num hidden sm:inline">[${idx + 1}]</span>
+                        <div class="flex flex-col items-center ${card.suit.color}">
+                            <span class="font-num text-3xl sm:text-5xl font-bold leading-none">${rank}</span>
+                            ${showNumericBadge ? `<span class="mt-1 px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-num text-[10px] sm:text-xs font-bold">=${n}</span>` : ''}
+                        </div>
+                        <div class="absolute bottom-1.5 right-2 flex flex-col items-center leading-none rotate-180 ${card.suit.color}">
+                            <span class="font-num font-bold text-xs sm:text-sm">${rank}</span>
+                            <span class="text-[11px] sm:text-xs">${card.suit.sym}</span>
+                        </div>
+                    `;
+                }
+
+                el.onclick = () => handleCardClick(idx);
+                cardsContainer.appendChild(el);
+            });
+        }
+
+        function handleCardClick(idx) {
+            if (game.roundSolved) return;
+            idleSeconds = 0;
+
+            // 1. 还没选第一张牌 -> 选中它
+            if (game.selectedCardIdx === null) {
+                game.selectedCardIdx = idx;
+                sfx.playClick(620);
+                renderCards();
+                return;
+            }
+
+            // 2. 点击已选中的同一张牌 -> 取消选中
+            if (game.selectedCardIdx === idx) {
+                game.selectedCardIdx = null;
+                game.selectedOp = null;
+                sfx.playClick(460);
+                updateOpButtonsUI();
+                renderCards();
+                return;
+            }
+
+            // 3. 选了第一张牌但还没选运算符 -> 切换选中的第一张牌
+            if (game.selectedOp === null) {
+                game.selectedCardIdx = idx;
+                sfx.playClick(620);
+                renderCards();
+                return;
+            }
+
+            // 4. 已有第一张牌 + 运算符 -> 与第二张牌执行精确合并！
+            performMerge(game.selectedCardIdx, idx, game.selectedOp);
+        }
+
+        function handleOpClick(op) {
+            if (game.roundSolved) return;
+            idleSeconds = 0;
+            if (game.selectedCardIdx === null) {
+                sfx.playError();
+                setMascotSpeech('要先点选一张扑克牌，再选运算符哦，六月别着急嘛喵～');
+                return;
+            }
+            game.selectedOp = (game.selectedOp === op) ? null : op;
+            sfx.playClick(740);
+            updateOpButtonsUI();
+        }
+
+        function performMerge(idxA, idxB, op) {
+            const cardA = game.cards[idxA];
+            const cardB = game.cards[idxB];
+            let resFrac = null;
+
+            if (op === '+') resFrac = cardA.val.add(cardB.val);
+            else if (op === '-') resFrac = cardA.val.sub(cardB.val);
+            else if (op === '*') resFrac = cardA.val.mul(cardB.val);
+            else if (op === '/') {
+                if (cardB.val.num === 0) {
+                    sfx.playError();
+                    setMascotSpeech('喵呜！0 可不能当除数哦，宇宙会塌陷的啦！换个算法吧～');
+                    game.selectedOp = null;
+                    updateOpButtonsUI();
+                    return;
+                }
+                resFrac = cardA.val.div(cardB.val);
+            }
+
+            // 保存当前状态到撤销栈
+            game.history.push(game.cards.map(c => ({ ...c })));
+
+            const newCard = {
+                id: `merged_${Date.now()}`,
+                val: resFrac,
+                isMerged: true,
+                suit: null,
+                formula: `${cardA.val.toString()}${OP_SYMBOLS[op]}${cardB.val.toString()}`
+            };
+
+            const nextCards = [];
+            game.cards.forEach((c, i) => {
+                if (i === idxA) nextCards.push(newCard);
+                else if (i !== idxB) nextCards.push(c);
+            });
+
+            game.cards = nextCards;
+            game.selectedCardIdx = null;
+            game.selectedOp = null;
+            game.lastMergedId = newCard.id;
+            updateOpButtonsUI();
+
+            // 检查是否只剩最后 1 张牌
+            if (game.cards.length === 1) {
+                if (game.cards[0].val.equalsInt(24)) {
+                    handleRoundWin();
+                } else {
+                    sfx.playError();
+                    showBanner(`算出来是 ${game.cards[0].val.toString()}，还差一点点到 24 哦！`, 'error');
+                    setMascotSpeech(`噗嗤～算成了 ${game.cards[0].val.toString()} 呢！没关系，点“撤销”或“重置本局”再来一次吧喵！`);
+                    renderCards(true);
+                }
+            } else {
+                sfx.playMerge();
+                renderCards();
+            }
+        }
+
+        function handleRoundWin() {
+            game.roundSolved = true;
+            game.streak++;
+            game.solvedCount++;
+            if (game.streak > game.bestStreak) game.bestStreak = game.streak;
+
+            const solveSec = (Date.now() - game.roundStartTime) / 1000;
+            const bonus = game.hintLevel === 0 ? (solveSec < 12 ? 30 : 20) : 10;
+            game.score += bonus + Math.min(game.streak * 2, 20);
+
+            scoreVal.textContent = game.score;
+            streakVal.textContent = game.streak;
+            nextBtnText.textContent = '下一题 ➔';
+
+            sfx.playVictory();
+            spawnConfettiBurst();
+            showBanner(`🎉 太棒了！成功合成 24！(+${bonus} 星光分)`, 'success');
+
+            if (game.streak >= 3) {
+                setMascotSpeech(`呜哇——已经 ${game.streak} 连胜了喵！！六月的大脑是超频双子星驱动的吗，本喵甘拜下风！`);
+            } else if (solveSec < 10) {
+                setMascotSpeech(`不到 ${Math.ceil(solveSec)} 秒就解出来啦？！哼，看来本喵下次得给你发点带分数的难题才行～`);
+            } else {
+                setMascotSpeech('好耶！精准命中 24 点！奖励六月一颗亮晶晶的四芒星，快点“下一题”继续吧喵✨');
+            }
+
+            renderCards();
+        }
+
+        function undoLastStep() {
+            if (game.history.length === 0 || game.roundSolved) return;
+            game.cards = game.history.pop();
+            game.selectedCardIdx = null;
+            game.selectedOp = null;
+            game.lastMergedId = null;
+            hideBanner();
+            sfx.playClick(500);
+            updateOpButtonsUI();
+            renderCards();
+        }
+
+        function resetCurrentRound() {
+            if (game.roundSolved) return;
+            game.cards = game.initialCards.map(c => ({ ...c }));
+            game.history = [];
+            game.selectedCardIdx = null;
+            game.selectedOp = null;
+            game.lastMergedId = null;
+            hideBanner();
+            sfx.playClick(440);
+            updateOpButtonsUI();
+            setMascotSpeech('已帮你把 4 张牌摆回原位啦，换个思路试试看喵！');
+            renderCards();
+        }
+
+        function triggerHint() {
+            if (game.roundSolved || !game.solution) return;
+            idleSeconds = 0;
+            sfx.playClick(780);
+
+            if (game.hintLevel === 0) {
+                game.hintLevel = 1;
+                hintBtnText.textContent = '看完整答案';
+                showBanner(`💡 第一步提示：先试试算出 ${game.solution.firstStep}`, 'info');
+                setMascotSpeech(`本喵悄悄告诉你第一步哦：先把 ${game.solution.firstStep} 算出来，剩下的你自己搞定吧哼～`);
+            } else {
+                game.hintLevel = 2;
+                showBanner(`✨ 参考答案：${game.solution.expr}`, 'info');
+                setMascotSpeech(`好啦好啦，完整解法是 ${game.solution.expr}！记住了吗，下一题不许再偷看答案了喵～`);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. 事件监听、键盘快捷键与自定义出题逻辑
+         * ============================================================================
+         */
+        document.querySelectorAll('.op-btn').forEach(btn => {
+            btn.addEventListener('click', () => handleOpClick(btn.dataset.op));
+        });
+
+        btnUndo.addEventListener('click', undoLastStep);
+        document.getElementById('btnReset').addEventListener('click', resetCurrentRound);
+        document.getElementById('btnHint').addEventListener('click', triggerHint);
+
+        document.getElementById('btnNext').addEventListener('click', () => {
+            if (!game.roundSolved) {
+                game.streak = 0;
+                streakVal.textContent = '0';
+                setMascotSpeech('跳过这题啦～没关系，本喵再给你发 4 张手感超顺的新牌！');
+            }
+            sfx.playClick(680);
+            dealNewRound();
+        });
+
+        // 戳戳知鱼彩蛋
+        document.getElementById('mascotWrap').addEventListener('click', () => {
+            sfx.playClick(820);
+            const lines = [
+                '喵呜！别趁着算题偷偷戳本喵的脸颊啦！',
+                '哼，算不出来也不要拿本喵的猫耳出气哦～',
+                '六月加油！算对 24 点的话，本喵就给你鼓掌喵✨'
+            ];
+            setMascotSpeech(lines[Math.floor(Math.random() * lines.length)]);
+        });
+
+        // 模式切换
+        document.getElementById('rangeSelect').addEventListener('change', (e) => {
+            game.rangeMax = parseInt(e.target.value, 10);
+            dealNewRound();
+            setMascotSpeech(`已切换到${game.rangeMax === 10 ? '经典 1-10' : '扑克 1-13'}模式，准备接招吧喵！`);
+        });
+
+        document.getElementById('modeSelect').addEventListener('change', (e) => {
+            game.mode = e.target.value;
+            game.score = 0;
+            game.streak = 0;
+            game.bestStreak = 0;
+            game.solvedCount = 0;
+            scoreVal.textContent = '0';
+            streakVal.textContent = '0';
+            timerVal.classList.remove('text-rose-400');
+
+            if (game.mode === 'timed') {
+                game.timedLeft = 90;
+                timerVal.textContent = formatTime(90);
+                setMascotSpeech('90 秒限时挑战开始！看看六月能在倒计时结束前冲到多少分喵⚡');
+            } else {
+                game.elapsedSec = 0;
+                timerVal.textContent = '00:00';
+                setMascotSpeech('回到休闲模式啦～慢慢享受思考的乐趣吧喵☕');
+            }
+            startTimerLoop();
+            dealNewRound();
+        });
+
+        document.getElementById('btnTimedRestart').addEventListener('click', () => {
+            document.getElementById('timedOverModal').classList.add('hidden');
+            game.score = 0;
+            game.streak = 0;
+            game.bestStreak = 0;
+            game.solvedCount = 0;
+            game.timedLeft = 90;
+            scoreVal.textContent = '0';
+            streakVal.textContent = '0';
+            timerVal.textContent = formatTime(90);
+            timerVal.classList.remove('text-rose-400');
+            startTimerLoop();
+            dealNewRound();
+        });
+
+        // 音效开关
+        document.getElementById('btnSound').addEventListener('click', (e) => {
+            const on = sfx.toggle();
+            e.currentTarget.textContent = on ? '🔊' : '🔇';
+        });
+
+        // 自定义出题弹窗
+        const customModal = document.getElementById('customModal');
+        const customResultBox = document.getElementById('customResultBox');
+
+        function getCustomInputs() {
+            const vals = [];
+            for (let i = 0; i < 4; i++) {
+                const v = parseInt(document.getElementById(`customNum${i}`).value, 10);
+                if (isNaN(v) || v < 1 || v > 13) return null;
+                vals.push(v);
+            }
+            return vals;
+        }
+
+        document.getElementById('btnCustom').addEventListener('click', () => {
+            customResultBox.classList.add('hidden');
+            customModal.classList.remove('hidden');
+            sfx.playClick(660);
+        });
+
+        document.getElementById('closeCustomModal').addEventListener('click', () => {
+            customModal.classList.add('hidden');
+        });
+
+        document.getElementById('btnCustomSolve').addEventListener('click', () => {
+            const vals = getCustomInputs();
+            customResultBox.classList.remove('hidden');
+            if (!vals) {
+                sfx.playError();
+                customResultBox.className = 'mb-4 p-3.5 rounded-2xl bg-rose-950/80 border border-rose-400/40 text-rose-200 text-sm text-center';
+                customResultBox.textContent = '请输入 4 个 1 到 13 之间的整数哦喵！';
+                return;
+            }
+            const sol = solve24(vals);
+            if (sol) {
+                sfx.playMerge();
+                customResultBox.className = 'mb-4 p-3.5 rounded-2xl bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 text-sm text-center font-num';
+                customResultBox.textContent = `✨ 本喵算出来啦：${sol.expr}`;
+            } else {
+                sfx.playError();
+                customResultBox.className = 'mb-4 p-3.5 rounded-2xl bg-rose-950/80 border border-rose-400/40 text-rose-200 text-sm text-center';
+                customResultBox.textContent = '😿 这组牌无解喵！无论怎么加减乘除都凑不出 24 呢。';
+            }
+        });
+
+        document.getElementById('btnCustomPlay').addEventListener('click', () => {
+            const vals = getCustomInputs();
+            if (!vals) {
+                sfx.playError();
+                customResultBox.classList.remove('hidden');
+                customResultBox.className = 'mb-4 p-3.5 rounded-2xl bg-rose-950/80 border border-rose-400/40 text-rose-200 text-sm text-center';
+                customResultBox.textContent = '请输入 4 个 1 到 13 之间的整数哦喵！';
+                return;
+            }
+            const sol = solve24(vals);
+            if (!sol) {
+                sfx.playError();
+                customResultBox.classList.remove('hidden');
+                customResultBox.className = 'mb-4 p-3.5 rounded-2xl bg-rose-950/80 border border-rose-400/40 text-rose-200 text-sm text-center';
+                customResultBox.textContent = '😿 这组牌无解喵！换一组有解的数字再来挑战吧～';
+                return;
+            }
+            customModal.classList.add('hidden');
+            sfx.playClick(720);
+            dealNewRound(vals, sol);
+            setMascotSpeech('自定义牌局发好啦！这组牌本喵已经验过绝对有解，快动手吧喵～');
+        });
+
+        // 键盘快捷键支持
+        window.addEventListener('keydown', (e) => {
+            if (!customModal.classList.contains('hidden') || !document.getElementById('timedOverModal').classList.contains('hidden')) {
+                return;
+            }
+            const key = e.key.toLowerCase();
+            if (key >= '1' && key <= '4') {
+                const idx = parseInt(key, 10) - 1;
+                if (idx < game.cards.length) handleCardClick(idx);
+            } else if (['+', '-', '*', '/'].includes(key)) {
+                e.preventDefault();
+                handleOpClick(key);
+            } else if (key === 'z') {
+                undoLastStep();
+            } else if (key === 'r') {
+                resetCurrentRound();
+            } else if (key === 'h') {
+                triggerHint();
+            } else if (key === 'enter' && game.roundSolved) {
+                dealNewRound();
+            }
+        });
+
+        // 初始化启动
+        window.addEventListener('resize', resizeStarCanvas);
+        window.onload = function () {
+            resizeStarCanvas();
+            loadMascotAvatar();
+            startTimerLoop();
+            dealNewRound();
+            requestAnimationFrame(animateStarCanvas);
+        };
+    </script>
+</body>
+</html>
