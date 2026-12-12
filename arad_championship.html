@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>阿拉德争霸赛 · 硬核盘口版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold-light: #f6d365;
+      --gold-mid: #d4af37;
+      --gold-dark: #8a6d1c;
+      --bg-dark: #090a0f;
+    }
+
+    body {
+      font-family: 'Noto Sans SC', sans-serif;
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14) 0%, transparent 55%),
+        radial-gradient(circle at 85% 85%, rgba(185, 28, 28, 0.08) 0%, transparent 45%);
+      color: #e5e7eb;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .rpg-panel {
+      background: linear-gradient(180deg, rgba(25, 28, 42, 0.96) 0%, rgba(14, 16, 25, 0.98) 100%);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .rpg-card {
+      background: linear-gradient(160deg, rgba(28, 32, 48, 0.94) 0%, rgba(15, 17, 27, 0.98) 100%);
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .rpg-card:hover {
+      border-color: rgba(246, 211, 101, 0.5);
+      box-shadow: 0 6px 22px rgba(212, 175, 55, 0.12);
+    }
+
+    .gold-text {
+      background: linear-gradient(180deg, #fff3c4 0%, #f5c842 50%, #b8860b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #f3c64f 0%, #c89216 100%);
+      color: #1a1202;
+      font-weight: 800;
+      border: 1px solid #ffe48f;
+      box-shadow: 0 4px 12px rgba(200, 146, 22, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: all 0.15s ease;
+    }
+    .btn-gold:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-gold:active:not(:disabled) { transform: translateY(1px); }
+    .btn-gold:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.65); }
+
+    .btn-crimson {
+      background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+      color: #fff;
+      font-weight: 700;
+      border: 1px solid #f87171;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+      transition: all 0.15s ease;
+    }
+    .btn-crimson:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+
+    /* 光环特效 */
+    .aura-gold { box-shadow: 0 0 16px rgba(245, 158, 11, 0.7), inset 0 0 10px rgba(251, 191, 36, 0.45); border-color: #fbbf24 !important; }
+    .aura-abyss { box-shadow: 0 0 18px rgba(168, 85, 247, 0.8), inset 0 0 10px rgba(192, 132, 252, 0.45); border-color: #c084fc !important; }
+    .aura-crimson { box-shadow: 0 0 18px rgba(239, 68, 68, 0.8), inset 0 0 10px rgba(248, 113, 113, 0.45); border-color: #f87171 !important; }
+
+    /* 战斗与震屏动画 */
+    @keyframes lungeRight {
+      0% { transform: translateX(0) scale(1); }
+      35% { transform: translateX(48px) scale(1.06) rotate(4deg); }
+      100% { transform: translateX(0) scale(1); }
+    }
+    @keyframes lungeLeft {
+      0% { transform: translateX(0) scale(1); }
+      35% { transform: translateX(-48px) scale(1.06) rotate(-4deg); }
+      100% { transform: translateX(0) scale(1); }
+    }
+    @keyframes hitShake {
+      0%, 100% { transform: translateX(0); filter: brightness(1); }
+      20% { transform: translateX(-10px); filter: brightness(2) saturate(1.5); }
+      40% { transform: translateX(10px); filter: brightness(1.4); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    @keyframes arenaShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-7px, 4px); }
+      40% { transform: translate(7px, -4px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 2px); }
+    }
+    @keyframes dodgeSlide {
+      0%, 100% { transform: translateY(0); opacity: 1; }
+      40% { transform: translateY(-16px) scale(0.94); opacity: 0.6; }
+    }
+    @keyframes floatDmg {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.75); }
+      25% { opacity: 1; transform: translate(-50%, -26px) scale(1.22); }
+      100% { opacity: 0; transform: translate(-50%, -80px) scale(0.95); }
+    }
+    @keyframes koPop {
+      0% { transform: scale(2.5); opacity: 0; }
+      60% { transform: scale(0.92); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .anim-lunge-right { animation: lungeRight 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-lunge-left { animation: lungeLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-hit { animation: hitShake 0.28s ease-in-out; }
+    .anim-arena-shake { animation: arenaShake 0.26s ease-in-out; }
+    .anim-dodge { animation: dodgeSlide 0.28s ease-out; }
+    .anim-ko { animation: koPop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+    .float-dmg {
+      position: absolute;
+      pointer-events: none;
+      font-weight: 900;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.75);
+      animation: floatDmg 0.8s ease-out forwards;
+      z-index: 30;
+      white-space: nowrap;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0e1018; }
+    ::-webkit-scrollbar-thumb { background: #3b3f54; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d4af37; }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- 全屏烟花粒子画布 -->
+  <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Toast 提示容器 -->
+  <div id="toast-container" class="fixed top-24 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- 顶部导航与资产净值仪表盘 -->
+  <header class="sticky top-0 z-40 rpg-panel border-t-0 border-x-0 px-3 sm:px-6 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-col gap-2">
+      <!-- 第一行：标题、模式切换、功能按钮 -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="header-emblem" class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-yellow-600 to-amber-900 flex items-center justify-center shadow-lg border-2 border-amber-300/60 shrink-0 transition-all">
+            <svg class="w-6 h-6 text-amber-950" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h1 class="text-base sm:text-lg font-black tracking-wide gold-text leading-tight">阿拉德争霸赛</h1>
+              <span id="ui-rank-badge" class="px-1.5 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">精算学徒</span>
+              <span id="ui-equipped-title" class="hidden px-1.5 py-0.5 rounded text-[10px] font-bold bg-gradient-to-r from-amber-500/25 to-purple-500/25 border border-amber-400/50 text-amber-200"></span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-amber-200/80 mt-0.5">
+              <span id="season-badge" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 font-bold">第 1 届</span>
+              <span id="stage-badge" class="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/30 text-red-200 font-bold">16强淘汰赛</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 模式切换：硬核盘口 vs 娱乐高倍 -->
+        <div class="flex items-center bg-black/50 p-1 rounded-xl border border-slate-700/80 text-xs">
+          <button id="mode-hardcore" onclick="setGameMode('hardcore')" class="px-2.5 py-1 rounded-lg font-bold transition bg-amber-500/25 text-amber-200 border border-amber-400/60">⚔️ 硬核盘口</button>
+          <button id="mode-fun" onclick="setGameMode('fun')" class="px-2.5 py-1 rounded-lg font-bold transition text-gray-400 hover:text-gray-200 border border-transparent">🎲 娱乐高倍</button>
+        </div>
+
+        <!-- 功能按钮 -->
+        <div class="flex items-center gap-1.5">
+          <button onclick="openModal('shop-modal')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs font-bold transition">🏪 商店</button>
+          <button onclick="openModal('bracket-modal')" class="px-2.5 py-1.5 rounded-lg bg-slate-700/50 hover:bg-slate-600/60 border border-slate-500/40 text-slate-200 text-xs font-bold transition">🗺️ <span class="hidden sm:inline">对阵图</span></button>
+          <button onclick="openModal('stats-modal')" class="px-2.5 py-1.5 rounded-lg bg-slate-700/50 hover:bg-slate-600/60 border border-slate-500/40 text-slate-200 text-xs font-bold transition">📊 <span class="hidden sm:inline">战绩</span></button>
+          <button onclick="openModal('reset-modal')" class="px-2.5 py-1.5 rounded-lg bg-rose-900/40 hover:bg-rose-800/60 border border-rose-500/40 text-rose-200 text-xs font-bold transition" title="重置存档恢复10亿金币+5000券">🔄 <span class="hidden md:inline">重置存档</span></button>
+          <button id="btn-sound" onclick="toggleSound()" class="px-2 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-600/50 text-amber-300 text-xs transition" title="开关音效">🔊</button>
+        </div>
+      </div>
+
+      <!-- 第二行：资产净值仪表盘 -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs pt-1 border-t border-slate-800/80">
+        <div id="gold-box" class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/45 border border-amber-500/30" title="精确金币：1,000,000,000">
+          <span class="text-gray-400">🪙 金币</span>
+          <span id="ui-gold-short" class="font-black text-amber-300 font-mono">10.00亿</span>
+        </div>
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/45 border border-indigo-400/30">
+          <span class="text-gray-400">🎫 助威券</span>
+          <span id="ui-tickets" class="font-black text-indigo-200 font-mono">5,000</span>
+        </div>
+        <button onclick="quickFirework()" class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/45 hover:bg-rose-950/50 border border-rose-400/30 transition" title="点击直接燃放1个观战爆竹">
+          <span class="text-gray-400">🧨 爆竹</span>
+          <span id="ui-firecrackers" class="font-black text-rose-200 font-mono">0</span>
+        </button>
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/45 border border-slate-700/80">
+          <span class="text-gray-400">📈 累计盈亏</span>
+          <span id="ui-pnl" class="font-black text-gray-200 font-mono">0 券</span>
+        </div>
+        <div class="col-span-2 sm:col-span-1 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/45 border border-slate-700/80">
+          <span class="text-gray-400">🎯 投资ROI</span>
+          <span id="ui-roi" class="font-black text-emerald-300 font-mono">0.0%</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主容器 -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 pb-24">
+
+    <!-- 轮次进度条 -->
+    <div class="mb-4 flex items-center justify-center gap-1 sm:gap-3 text-xs">
+      <div id="ind-0" class="px-3 py-1 rounded-full border font-bold transition">16强</div>
+      <span class="text-gray-600">➔</span>
+      <div id="ind-1" class="px-3 py-1 rounded-full border font-bold transition">8强</div>
+      <span class="text-gray-600">➔</span>
+      <div id="ind-2" class="px-3 py-1 rounded-full border font-bold transition">4强</div>
+      <span class="text-gray-600">➔</span>
+      <div id="ind-3" class="px-3 py-1 rounded-full border font-bold transition">总决赛</div>
+    </div>
+
+    <!-- ==================== 阶段 1：助威下注界面 ==================== -->
+    <section id="view-betting">
+      <div class="rpg-panel rounded-2xl p-4 mb-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap mb-1">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 id="betting-title" class="text-base sm:text-lg font-bold text-amber-100">16强赛 · 硬核盘口下注阶段</h2>
+            <span id="mode-rule-badge" class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-bold">10%抽水 · 大额实时稀释赔率</span>
+          </div>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            每组限押 <strong class="text-amber-300">1名NPC</strong>（上限1000券，锁定不可撤）。热门胜率通常更高但赔率偏低，请结合 <strong class="text-sky-300">评级 + 赛前状态 + 稀释后赔率</strong> 寻找价值盘口！押错每 <strong class="text-rose-300">10券</strong> 赠1个爆竹（建议按10的倍数押注）。
+          </p>
+        </div>
+        <div class="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+          <div class="text-right">
+            <div class="text-xs text-gray-400">本轮已锁定</div>
+            <div id="round-bet-summary" class="text-sm font-bold text-indigo-300">0 场 / 0 张</div>
+          </div>
+          <button id="btn-start-battle" onclick="startBattlePhase()" class="btn-crimson px-5 py-2.5 rounded-xl text-sm sm:text-base flex items-center gap-2 shrink-0">
+            <span>⚔️</span><span>锁定封盘并开战</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 对决卡片网格 -->
+      <div id="matches-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== 阶段 2：战斗演出界面 ==================== -->
+    <section id="view-battle" class="hidden">
+      <div class="rpg-panel rounded-2xl p-3 sm:p-4 mb-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div id="battle-tabs" class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto"></div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="speed-1x" onclick="setBattleSpeed(1)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-amber-400 bg-amber-500/20 text-amber-200">1x</button>
+          <button id="speed-2x" onclick="setBattleSpeed(2)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-600 bg-slate-800 text-slate-300">2x</button>
+          <button id="speed-4x" onclick="setBattleSpeed(4)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-600 bg-slate-800 text-slate-300">4x</button>
+          <button onclick="skipAllBattles()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600/85 hover:bg-rose-500 text-white border border-rose-400/50 transition">⏩ 一键跳过结算</button>
+        </div>
+      </div>
+
+      <!-- 竞技场主舞台 -->
+      <div id="arena-stage" class="rpg-panel rounded-2xl p-4 sm:p-6 relative overflow-hidden mb-4">
+        <div id="ko-banner" class="hidden absolute inset-0 z-30 flex items-center justify-center pointer-events-none bg-black/25">
+          <div class="anim-ko text-6xl sm:text-8xl font-black italic text-amber-400 drop-shadow-[0_0_25px_rgba(245,158,11,0.9)] tracking-widest">K.O.</div>
+        </div>
+
+        <div class="text-center mb-4">
+          <span id="arena-match-label" class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold">第 1 组对决</span>
+          <div id="arena-bet-badge" class="mt-1.5 text-xs text-indigo-300 font-medium"></div>
+        </div>
+
+        <div class="grid grid-cols-11 items-center gap-2 sm:gap-4 my-4">
+          <!-- 左侧 NPC -->
+          <div id="fighter-left-box" class="col-span-5 flex flex-col items-center relative">
+            <div id="dmg-left" class="absolute top-6 left-1/2 w-full h-10 pointer-events-none"></div>
+            <div id="left-avatar" class="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl border-2 border-amber-400/60 bg-slate-900/90 flex items-center justify-center shadow-2xl mb-3 relative overflow-hidden"></div>
+            <div class="text-center w-full max-w-[240px]">
+              <div id="left-name" class="text-base sm:text-xl font-black text-white truncate">NPC A</div>
+              <div id="left-status" class="text-[11px] text-amber-300/90 mb-2">状态</div>
+              <div class="w-full h-4 bg-slate-900 rounded-full overflow-hidden border border-slate-700 relative">
+                <div id="left-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150" style="width: 100%"></div>
+                <span id="left-hp-text" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow">1000 / 1000</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-1 flex flex-col items-center justify-center">
+            <div class="text-2xl sm:text-4xl font-black italic gold-text drop-shadow-lg">VS</div>
+          </div>
+
+          <!-- 右侧 NPC -->
+          <div id="fighter-right-box" class="col-span-5 flex flex-col items-center relative">
+            <div id="dmg-right" class="absolute top-6 left-1/2 w-full h-10 pointer-events-none"></div>
+            <div id="right-avatar" class="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl border-2 border-rose-400/60 bg-slate-900/90 flex items-center justify-center shadow-2xl mb-3 relative overflow-hidden"></div>
+            <div class="text-center w-full max-w-[240px]">
+              <div id="right-name" class="text-base sm:text-xl font-black text-white truncate">NPC B</div>
+              <div id="right-status" class="text-[11px] text-rose-300/90 mb-2">状态</div>
+              <div class="w-full h-4 bg-slate-900 rounded-full overflow-hidden border border-slate-700 relative">
+                <div id="right-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-150" style="width: 100%"></div>
+                <span id="right-hp-text" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow">1000 / 1000</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实时文字战报 -->
+        <div class="mt-5 bg-black/55 border border-slate-700/70 rounded-xl p-3 h-36 overflow-y-auto text-xs sm:text-sm space-y-1.5" id="battle-log">
+          <div class="text-gray-400 text-center">比赛即将开始...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 阶段 3：冠军颁奖典礼 ==================== -->
+    <section id="view-champion" class="hidden">
+      <div class="rpg-panel rounded-3xl p-8 text-center max-w-2xl mx-auto border-amber-400/60 shadow-2xl">
+        <div class="text-amber-400 text-sm font-bold tracking-widest uppercase mb-2">🏆 阿拉德争霸赛 · 终极冠军 🏆</div>
+        <h2 id="champ-season-title" class="text-2xl sm:text-3xl font-black gold-text mb-6">第 1 届总冠军诞生！</h2>
+        <div id="champ-avatar" class="w-36 h-36 mx-auto rounded-3xl border-4 border-amber-400 bg-slate-900 flex items-center justify-center shadow-[0_0_40px_rgba(245,158,11,0.45)] mb-4"></div>
+        <div id="champ-name" class="text-3xl font-black text-white mb-1">索德罗斯</div>
+        <div id="champ-title" class="text-amber-300 text-sm mb-6">绝望之塔剑神</div>
+        <p class="text-gray-300 text-sm mb-8 bg-black/30 rounded-xl p-4 border border-amber-500/20">
+          历经四轮纯数字硬核对砍，TA成功登顶阿拉德之巅！名字已永久铭刻在历届冠军榜中。
+        </p>
+        <button onclick="startNextSeason()" class="btn-gold px-8 py-3.5 rounded-xl text-base sm:text-lg">
+          🔥 开启下一届阿拉德争霸赛
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 弹窗 1：活动商店 ==================== -->
+  <div id="shop-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="rpg-panel rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 relative">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3 mb-4">
+        <h3 class="text-lg font-black gold-text">🏪 阿拉德活动商店</h3>
+        <button onclick="closeModal('shop-modal')" class="text-gray-400 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+
+      <div class="bg-black/35 rounded-xl p-4 border border-amber-500/25 mb-3.5">
+        <div class="flex justify-between items-center mb-2">
+          <span class="font-bold text-amber-200 text-sm">🎫 购买助威券</span>
+          <span class="text-xs text-gray-400">10万金币 = 1张</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="buyTickets(10)" class="py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-xs font-bold">+10</button>
+          <button onclick="buyTickets(100)" class="py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-xs font-bold">+100</button>
+          <button onclick="buyTickets(1000)" class="py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-xs font-bold">+1000</button>
+          <button onclick="buyTickets('all')" class="py-2 rounded-lg btn-gold text-xs">全部买入</button>
+        </div>
+      </div>
+
+      <div class="bg-black/35 rounded-xl p-4 border border-indigo-500/25 mb-3.5">
+        <div class="flex justify-between items-center mb-2">
+          <span class="font-bold text-indigo-200 text-sm">💰 回收助威券</span>
+          <span class="text-xs text-gray-400">1张 = 9.5万金币 (5%折损)</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="sellTickets(10)" class="py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-500/40 text-indigo-200 text-xs font-bold">-10</button>
+          <button onclick="sellTickets(100)" class="py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-500/40 text-indigo-200 text-xs font-bold">-100</button>
+          <button onclick="sellTickets(1000)" class="py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-500/40 text-indigo-200 text-xs font-bold">-1000</button>
+          <button onclick="sellTickets('all')" class="py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">全部回收</button>
+        </div>
+      </div>
+
+      <div class="bg-black/35 rounded-xl p-4 border border-purple-500/30 mb-3.5">
+        <div class="flex justify-between items-center mb-2.5">
+          <span class="font-bold text-purple-200 text-sm">✨ 限定称号与光环（佩戴展示）</span>
+          <span class="text-xs text-gray-400">助威券兑换</span>
+        </div>
+        <div id="cosmetics-list" class="space-y-2 text-xs"></div>
+      </div>
+
+      <div class="bg-black/35 rounded-xl p-4 border border-rose-500/30 mb-3.5">
+        <div class="flex justify-between items-center mb-2">
+          <span class="font-bold text-rose-200 text-sm">🧨 燃放观战爆竹</span>
+          <span class="text-xs text-gray-400">当前拥有：<strong id="shop-fc-count" class="text-rose-300">0</strong> 个</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="useFirecracker(1)" class="py-2 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 border border-rose-500/50 text-rose-100 text-xs font-bold">🎆 放 1 个</button>
+          <button onclick="useFirecracker(10)" class="py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">🎆 连放 10 个</button>
+        </div>
+      </div>
+
+      <div id="relief-box" class="hidden bg-emerald-950/60 rounded-xl p-4 border border-emerald-500/50 text-center">
+        <div class="text-emerald-300 font-bold text-sm mb-1">💖 赛丽亚的救济金</div>
+        <p class="text-xs text-emerald-100/80 mb-3">冒险家，你看起来身无分文了……这是我攒下的 500万 金币，拿去东山再起吧！</p>
+        <button onclick="claimRelief()" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-xs">领取 500万 金币</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 2：赛程对阵图 ==================== -->
+  <div id="bracket-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="rpg-panel rounded-2xl max-w-5xl w-full max-h-[90vh] overflow-y-auto p-5">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3 mb-4">
+        <h3 class="text-lg font-black gold-text">🗺️ 本届赛程对阵树状图</h3>
+        <button onclick="closeModal('bracket-modal')" class="text-gray-400 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+      <div id="bracket-content" class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 3：战绩与历史 ==================== -->
+  <div id="stats-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="rpg-panel rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3 mb-4">
+        <h3 class="text-lg font-black gold-text">📊 盘口战绩与冠军榜</h3>
+        <button onclick="closeModal('stats-modal')" class="text-gray-400 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div class="bg-black/40 p-3 rounded-xl border border-slate-700 text-center">
+          <div class="text-xs text-gray-400">累计净盈亏</div>
+          <div id="stat-pnl" class="text-base font-black text-amber-300 mt-1">0</div>
+        </div>
+        <div class="bg-black/40 p-3 rounded-xl border border-slate-700 text-center">
+          <div class="text-xs text-gray-400">押注胜率</div>
+          <div id="stat-winrate" class="text-base font-black text-emerald-300 mt-1">0%</div>
+        </div>
+        <div class="bg-black/40 p-3 rounded-xl border border-slate-700 text-center">
+          <div class="text-xs text-gray-400">最高命中倍率</div>
+          <div id="stat-maxmult" class="text-base font-black text-rose-300 mt-1">0x</div>
+        </div>
+        <div class="bg-black/40 p-3 rounded-xl border border-slate-700 text-center">
+          <div class="text-xs text-gray-400">累计投入(券)</div>
+          <div id="stat-totalstaked" class="text-base font-black text-indigo-300 mt-1">0</div>
+        </div>
+      </div>
+
+      <div class="mb-5">
+        <h4 class="text-sm font-bold text-amber-200 mb-2">🏆 历届冠军榜</h4>
+        <div id="hall-of-fame" class="flex flex-wrap gap-2 text-xs text-gray-400">暂无记录，快来见证首届冠军吧！</div>
+      </div>
+
+      <div>
+        <h4 class="text-sm font-bold text-indigo-200 mb-2">📜 最近押注记录</h4>
+        <div id="bet-history-list" class="space-y-1.5 max-h-56 overflow-y-auto text-xs">
+          <div class="text-gray-500">暂无押注记录</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 4：本轮结算面板 ==================== -->
+  <div id="settlement-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="rpg-panel rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 border-amber-400/50">
+      <div class="text-center border-b border-slate-700/80 pb-3 mb-4">
+        <h3 id="settle-title" class="text-xl font-black gold-text">本轮赛事结算</h3>
+      </div>
+      <div id="settle-list" class="space-y-2.5 mb-5 max-h-64 overflow-y-auto text-sm"></div>
+      <div id="settle-summary" class="bg-black/45 rounded-xl p-3.5 border border-amber-500/30 mb-5 flex justify-between items-center text-sm"></div>
+      <button id="btn-next-round" onclick="proceedAfterSettlement()" class="btn-gold w-full py-3 rounded-xl text-base">
+        继续下一轮 ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 5：重置存档确认 ==================== -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="rpg-panel rounded-2xl max-w-sm w-full p-5 border-rose-500/50 text-center">
+      <div class="text-3xl mb-2">🔄</div>
+      <h3 class="text-lg font-black text-rose-300 mb-2">确认重置硬核存档？</h3>
+      <p class="text-xs text-gray-300 mb-5 leading-relaxed">
+        将清空当前战绩、段位与外观，立即恢复初始豪门配置：<br/>
+        <strong class="text-amber-300">1,000,000,000 金币 (10亿)</strong> + <strong class="text-indigo-300">5,000 张助威券</strong>！
+      </p>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="closeModal('reset-modal')" class="py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-gray-200 text-xs font-bold">取消</button>
+        <button onclick="confirmResetSave()" class="py-2.5 rounded-xl btn-crimson text-xs font-bold">确认重置</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 核心常量与 Web Audio API 音效合成器
+       ========================================================================= */
+    const STORAGE_KEY = 'arad_championship_hardcore_v3';
+    const INITIAL_GOLD = 1000000000; // 1B / 10亿金币
+    const INITIAL_TICKETS = 5000;    // 5000张助威券
+
+    const SoundFX = {
+      ctx: null,
+      enabled: true,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      playTone(freq, type, duration, vol = 0.12, slideTo = null) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      },
+      chip() { this.playTone(1250, 'triangle', 0.045, 0.08, 820); },
+      coin() {
+        this.playTone(987, 'sine', 0.08, 0.1);
+        setTimeout(() => this.playTone(1318, 'sine', 0.15, 0.1), 65);
+      },
+      hit() { this.playTone(170, 'sawtooth', 0.08, 0.11, 55); },
+      crit() {
+        this.playTone(540, 'square', 0.07, 0.14, 130);
+        setTimeout(() => this.playTone(880, 'triangle', 0.14, 0.12, 210), 40);
+      },
+      dodge() { this.playTone(430, 'sine', 0.09, 0.07, 760); },
+      win() {
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.2, 0.12), i * 80));
+      },
+      firework() {
+        this.playTone(220, 'sine', 0.18, 0.08, 660);
+        setTimeout(() => this.playTone(115, 'sawtooth', 0.22, 0.14, 38), 150);
+      }
+    };
+
+    function toggleSound() {
+      SoundFX.enabled = !SoundFX.enabled;
+      document.getElementById('btn-sound').textContent = SoundFX.enabled ? '🔊' : '🔇';
+      showToast(SoundFX.enabled ? '音效已开启' : '音效已静音', 'info');
+    }
+
+    /* =========================================================================
+       2. 16位经典 DNF NPC（评级 / 真实属性 / 人气偏差 / 风格标签）
+       ========================================================================= */
+    const TIER_BADGE = {
+      S: 'bg-amber-500/25 text-amber-300 border-amber-400/60',
+      A: 'bg-purple-500/25 text-purple-300 border-purple-400/60',
+      B: 'bg-sky-500/25 text-sky-300 border-sky-400/60',
+      C: 'bg-slate-600/35 text-gray-300 border-slate-500/60'
+    };
+
+    const NPC_LIST = [
+      // S级：顶级战力，胜率高但盘口往往热门
+      { id: 1, name: '索德罗斯', title: '绝望之塔剑神', tier: 'S', style: '暴击爆发', power: 96, fame: 98, hp: 1260, atkMin: 118, atkMax: 152, crit: 26, dodge: 12, color: '#a855f7', icon: '🗡️' },
+      { id: 2, name: '阿甘左', title: '四剑圣·浪人', tier: 'S', style: '稳健', power: 93, fame: 92, hp: 1240, atkMin: 120, atkMax: 140, crit: 22, dodge: 11, color: '#3b82f6', icon: '🍶' },
+      { id: 3, name: 'G.S.D', title: '究极波动剑士', tier: 'S', style: '稳健', power: 92, fame: 94, hp: 1250, atkMin: 116, atkMax: 142, crit: 20, dodge: 13, color: '#6366f1', icon: '⚡' },
+      // A级：强力一线，状态好时足以掀翻S级
+      { id: 4, name: '巴恩', title: '四剑圣·帝国骑士', tier: 'A', style: '稳健', power: 86, fame: 84, hp: 1180, atkMin: 112, atkMax: 132, crit: 19, dodge: 10, color: '#eab308', icon: '🛡️' },
+      { id: 5, name: '西岚', title: '四剑圣·太刀宗师', tier: 'A', style: '暴击爆发', power: 87, fame: 86, hp: 1120, atkMin: 108, atkMax: 148, crit: 28, dodge: 14, color: '#ef4444', icon: '⚔️' },
+      { id: 6, name: '布万加', title: '班图族大酋长', tier: 'A', style: '铁壁血牛', power: 85, fame: 80, hp: 1360, atkMin: 102, atkMax: 124, crit: 15, dodge: 7, color: '#06b6d4', icon: '❄️' },
+      { id: 7, name: '风振', title: '格斗家导师', tier: 'A', style: '稳健', power: 84, fame: 78, hp: 1160, atkMin: 108, atkMax: 134, crit: 21, dodge: 15, color: '#10b981', icon: '🥊' },
+      // B级：中坚实力，容易出现高性价比价值盘
+      { id: 8, name: '莎兰', title: '魔法师公会会长', tier: 'B', style: '暴击爆发', power: 77, fame: 76, hp: 1040, atkMin: 102, atkMax: 138, crit: 24, dodge: 12, color: '#8b5cf6', icon: '🔮' },
+      { id: 9, name: '克伦特', title: '暗精灵增幅师', tier: 'B', style: '神经刀', power: 76, fame: 82, hp: 1080, atkMin: 86, atkMax: 148, crit: 23, dodge: 11, color: '#c084fc', icon: '💎' },
+      { id: 10, name: '林纳斯', title: '艾尔文防线铁匠', tier: 'B', style: '铁壁血牛', power: 78, fame: 72, hp: 1240, atkMin: 98, atkMax: 120, crit: 16, dodge: 8, color: '#f97316', icon: '🔨' },
+      { id: 11, name: '诺顿', title: '分解机大叔', tier: 'B', style: '稳健', power: 74, fame: 70, hp: 1100, atkMin: 98, atkMax: 122, crit: 18, dodge: 10, color: '#14b8a6', icon: '⚙️' },
+      // C级：弱势或人气虚高（凯丽、土罐、赛丽亚散户极爱跟风！）
+      { id: 12, name: '凯丽', title: '强化碎装备大师', tier: 'C', style: '神经刀', power: 68, fame: 88, hp: 980, atkMin: 80, atkMax: 146, crit: 27, dodge: 11, color: '#f59e0b', icon: '🔫' },
+      { id: 13, name: '土罐', title: '神秘罐子商人', tier: 'C', style: '神经刀', power: 67, fame: 84, hp: 1020, atkMin: 76, atkMax: 144, crit: 29, dodge: 10, color: '#d97706', icon: '🏺' },
+      { id: 14, name: '罗莉安', title: '赫顿玛尔贵族', tier: 'C', style: '暴击爆发', power: 65, fame: 64, hp: 960, atkMin: 90, atkMax: 126, crit: 22, dodge: 12, color: '#f43f5e', icon: '🎀' },
+      { id: 15, name: '夏洛克', title: '歌布林商会会长', tier: 'C', style: '神经刀', power: 64, fame: 62, hp: 990, atkMin: 82, atkMax: 132, crit: 21, dodge: 13, color: '#84cc16', icon: '💰' },
+      { id: 16, name: '赛丽亚', title: '旅馆老板娘', tier: 'C', style: '铁壁血牛', power: 66, fame: 85, hp: 1120, atkMin: 86, atkMax: 108, crit: 16, dodge: 11, color: '#ec4899', icon: '🌸' }
+    ];
+
+    const STATUS_POOL = [
+      { key: 'hot', text: '🔥 状态火热', desc: '+12%战力', mod: 1.12, cls: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40' },
+      { key: 'good', text: '✨ 手感良好', desc: '+5%战力', mod: 1.05, cls: 'text-amber-300 bg-amber-500/15 border-amber-500/40' },
+      { key: 'normal', text: '😐 状态平稳', desc: '正常发挥', mod: 1.00, cls: 'text-gray-300 bg-slate-500/15 border-slate-500/40' },
+      { key: 'cold', text: '💤 状态低迷', desc: '-10%战力', mod: 0.90, cls: 'text-rose-300 bg-rose-500/15 border-rose-500/40' },
+      { key: 'mystery', text: '❓ 神秘波动', desc: '临场未知', mod: null, cls: 'text-purple-300 bg-purple-500/15 border-purple-500/40' }
+    ];
+
+    const COSMETICS = [
+      { id: 't_god', type: 'title', name: '【盘口精算师】', cost: 500, desc: '限定称号：展示在顶部玩家名牌' },
+      { id: 't_tycoon', type: 'title', name: '【十亿金币财阀】', cost: 1500, desc: '豪门称号：彰显1B身价' },
+      { id: 'a_gold', type: 'aura', name: '尊贵暗金光环', cost: 800, cls: 'aura-gold', desc: '徽章环绕金色圣光' },
+      { id: 'a_abyss', type: 'aura', name: '深渊派对光环', cost: 1200, cls: 'aura-abyss', desc: '徽章环绕紫色史诗光芒' },
+      { id: 'a_crimson', type: 'aura', name: '血战竞技场光环', cost: 2000, cls: 'aura-crimson', desc: '徽章环绕炽热红光' }
+    ];
+
+    function getNpcAvatarSVG(npc, size = 64) {
+      return `
+        <svg viewBox="0 0 100 100" width="${size}" height="${size}" class="w-full h-full">
+          <defs>
+            <radialGradient id="g-${npc.id}" cx="50%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="${npc.color}" stop-opacity="0.58"/>
+              <stop offset="100%" stop-color="#0f111a" stop-opacity="0.96"/>
+            </radialGradient>
+          </defs>
+          <rect width="100" height="100" fill="url(#g-${npc.id})"/>
+          <circle cx="50" cy="50" r="39" fill="none" stroke="${npc.color}" stroke-width="2" stroke-opacity="0.6" stroke-dasharray="6 4"/>
+          <text x="50" y="58" font-size="42" text-anchor="middle" dominant-baseline="middle">${npc.icon}</text>
+        </svg>
+      `;
+    }
+
+    /* =========================================================================
+       3. 全局状态、段位计算与持久化
+       ========================================================================= */
+    const STAGE_NAMES = ['16强淘汰赛', '8强赛', '4强半决赛', '总决赛'];
+    const STAGE_POOL_RANGES = [
+      [8000, 14000],  // 16强
+      [15000, 24000], // 8强
+      [28000, 40000], // 4强
+      [50000, 68000]  // 决赛
+    ];
+
+    function createDefaultState() {
+      return {
+        mode: 'hardcore', // 'hardcore' | 'fun'
+        gold: INITIAL_GOLD,
+        tickets: INITIAL_TICKETS,
+        firecrackers: 0,
+        season: 1,
+        stageIndex: 0,
+        bracket: [[], [], [], []],
+        playerBets: {},
+        battleSpeed: 1,
+        battleRunning: false,
+        skipRequested: false,
+        ownedCosmetics: [],
+        equippedTitle: '',
+        equippedAura: '',
+        stats: {
+          totalPnlTickets: 0,
+          totalStakedTickets: 0,
+          wins: 0,
+          totalBets: 0,
+          maxMult: 0,
+          history: [],
+          champions: []
+        }
+      };
+    }
+
+    let state = createDefaultState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          mode: state.mode,
+          gold: state.gold,
+          tickets: state.tickets,
+          firecrackers: state.firecrackers,
+          season: state.season,
+          ownedCosmetics: state.ownedCosmetics,
+          equippedTitle: state.equippedTitle,
+          equippedAura: state.equippedAura,
+          stats: state.stats
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (p.mode === 'hardcore' || p.mode === 'fun') state.mode = p.mode;
+        if (typeof p.gold === 'number') state.gold = p.gold;
+        if (typeof p.tickets === 'number') state.tickets = p.tickets;
+        if (typeof p.firecrackers === 'number') state.firecrackers = p.firecrackers;
+        if (typeof p.season === 'number') state.season = p.season;
+        if (Array.isArray(p.ownedCosmetics)) state.ownedCosmetics = p.ownedCosmetics;
+        if (typeof p.equippedTitle === 'string') state.equippedTitle = p.equippedTitle;
+        if (typeof p.equippedAura === 'string') state.equippedAura = p.equippedAura;
+        if (p.stats) state.stats = { ...state.stats, ...p.stats };
+      } catch (e) {
+        state = createDefaultState();
+      }
+    }
+
+    function confirmResetSave() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      state = createDefaultState();
+      closeModal('reset-modal');
+      initSeason();
+      saveState();
+      SoundFX.coin();
+      showToast('存档已重置！恢复 10亿金币 + 5,000 张助威券！', 'success');
+    }
+
+    function getPlayerRank() {
+      const pnl = state.stats.totalPnlTickets;
+      if (pnl < -1000) return { name: '阿拉德韭菜', cls: 'bg-rose-500/20 border-rose-400/40 text-rose-200' };
+      if (pnl < 1500) return { name: '精算学徒', cls: 'bg-sky-500/20 border-sky-400/40 text-sky-200' };
+      if (pnl < 6000) return { name: '盘口猎手', cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' };
+      if (pnl < 15000) return { name: '凯丽克星', cls: 'bg-purple-500/20 border-purple-400/40 text-purple-200' };
+      return { name: '阿拉德财阀', cls: 'bg-amber-500/25 border-amber-400/60 text-amber-200' };
+    }
+
+    function setGameMode(mode) {
+      if (state.mode === mode) return;
+      state.mode = mode;
+      saveState();
+      SoundFX.chip();
+      showToast(mode === 'hardcore' ? '已切换至【⚔️ 硬核盘口】：10%抽水 + 实时稀释' : '已切换至【🎲 娱乐高倍】：0抽水 + 高波动爽局', 'info');
+      renderAll();
+    }
+
+    /* =========================================================================
+       4. 硬核盘口核心算法：奖池生成、10%抽水、实时稀释赔率
+       ========================================================================= */
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function pickRandomStatus() {
+      const r = Math.random();
+      let st;
+      if (r < 0.18) st = STATUS_POOL[0];      // 火热
+      else if (r < 0.42) st = STATUS_POOL[1]; // 良好
+      else if (r < 0.72) st = STATUS_POOL[2]; // 平稳
+      else if (r < 0.90) st = STATUS_POOL[3]; // 低迷
+      else st = STATUS_POOL[4];               // 神秘波动
+      // 若为神秘波动，隐藏真实战力系数（0.88 ~ 1.18），开战时揭晓
+      const realMod = st.mod !== null ? st.mod : (0.88 + Math.random() * 0.30);
+      return { ...st, realMod };
+    }
+
+    function createMatch(id, npcA, npcB, stageIdx) {
+      const stA = pickRandomStatus();
+      const stB = pickRandomStatus();
+      const [minP, maxP] = STAGE_POOL_RANGES[stageIdx] || [10000, 16000];
+      const totalPool = Math.floor(minP + Math.random() * (maxP - minP));
+
+      // 全服散户主要看「名气 fame」押注，存在盲目跟风与忽略赛前状态的认知偏差
+      const fameDiff = npcA.fame - npcB.fame;
+      // Sigmoid 映射，让常规对局热门占比落在 60%~82%，悬殊对局落在 83%~90%
+      let ratioA = 1 / (1 + Math.exp(-fameDiff / 13.5));
+      // 加入少量市场噪音
+      ratioA = Math.min(0.90, Math.max(0.10, ratioA + (Math.random() - 0.5) * 0.08));
+
+      const poolA = Math.max(400, Math.floor(totalPool * ratioA));
+      const poolB = Math.max(400, totalPool - poolA);
+
+      // 计算盘口情报提示（帮助玩家发现 Value Bet）
+      const effA = npcA.power * stA.realMod;
+      const effB = npcB.power * stB.realMod;
+      let intel = null;
+      if (npcA.fame - npcA.power >= 12 || npcB.fame - npcB.power >= 12) {
+        intel = { text: '⚠️ 全服跟风虚热', cls: 'text-amber-300 bg-amber-500/15 border-amber-500/35' };
+      } else if ((ratioA > 0.65 && effB >= effA - 2) || (ratioA < 0.35 && effA >= effB - 2)) {
+        intel = { text: '💎 暗藏冷门价值', cls: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35' };
+      } else if (Math.abs(npcA.power - npcB.power) >= 22) {
+        intel = { text: '⚡ 实力悬殊局', cls: 'text-rose-300 bg-rose-500/15 border-rose-500/35' };
+      } else if (npcA.tier === 'S' && npcB.tier === 'S') {
+        intel = { text: '🔥 神仙打架', cls: 'text-purple-300 bg-purple-500/15 border-purple-500/35' };
+      }
+
+      return {
+        id,
+        npcA: { ...npcA, status: stA },
+        npcB: { ...npcB, status: stB },
+        poolA,
+        poolB,
+        intel,
+        winner: null
+      };
+    }
+
+    /**
+     * 核心赔率计算函数
+     * @param {Object} match 对局对象
+     * @param {'A'|'B'} side 支持方
+     * @param {number} extraStake 模拟额外投入的筹码（用于预览实时稀释赔率）
+     */
+    function calcMultiplier(match, side, extraStake = 0) {
+      const bet = state.playerBets[match.id];
+      const lockedA = (bet && bet.locked && bet.side === 'A') ? bet.amount : 0;
+      const lockedB = (bet && bet.locked && bet.side === 'B') ? bet.amount : 0;
+
+      const pA = match.poolA + lockedA + (side === 'A' ? extraStake : 0);
+      const pB = match.poolB + lockedB + (side === 'B' ? extraStake : 0);
+      const winPool = side === 'A' ? pA : pB;
+      const losePool = side === 'A' ? pB : pA;
+
+      if (state.mode === 'hardcore') {
+        // 硬核模式：10% 奖池抽水，净倍率 = min(14, 败方总池 * 0.90 / 胜方总池)
+        const netMult = Math.min(14, (losePool * 0.90) / winPool);
+        return 1 + netMult;
+      } else {
+        // 娱乐高倍模式：无抽水且放大冷门回报系数
+        const netMult = Math.min(14, (losePool * 1.15) / winPool);
+        return 1 + netMult;
+      }
+    }
+
+    function initSeason() {
+      state.stageIndex = 0;
+      state.bracket = [[], [], [], []];
+      const shuffled = shuffle(NPC_LIST);
+      for (let i = 0; i < 8; i++) {
+        state.bracket[0].push(createMatch(`s${state.season}-r0-m${i}`, shuffled[i * 2], shuffled[i * 2 + 1], 0));
+      }
+      state.playerBets = {};
+      showView('view-betting');
+      renderAll();
+    }
+
+    // 下注阶段每秒小幅动态涌入全服筹码，赔率实时跳动
+    setInterval(() => {
+      if (state.battleRunning || document.getElementById('view-betting').classList.contains('hidden')) return;
+      const matches = state.bracket[state.stageIndex];
+      if (!matches || !matches.length) return;
+      matches.forEach(m => {
+        const biasA = m.poolA / (m.poolA + m.poolB);
+        const addTotal = 20 + Math.floor(Math.random() * 70);
+        const addA = Math.floor(addTotal * (biasA + (Math.random() - 0.5) * 0.15));
+        m.poolA += Math.max(5, addA);
+        m.poolB += Math.max(5, addTotal - addA);
+      });
+      renderBettingView();
+    }, 1500);
+
+    /* =========================================================================
+       5. UI 渲染：顶部仪表盘 & 对决卡片（含稀释前后对比）
+       ========================================================================= */
+    function formatGoldShort(num) {
+      if (num >= 100000000) return (num / 100000000).toFixed(2) + '亿';
+      if (num >= 10000) return Math.floor(num / 10000).toLocaleString() + '万';
+      return num.toLocaleString();
+    }
+
+    function updateHeaderUI() {
+      document.getElementById('ui-gold-short').textContent = formatGoldShort(state.gold);
+      document.getElementById('gold-box').title = `精确金币：${state.gold.toLocaleString()}`;
+      document.getElementById('ui-tickets').textContent = state.tickets.toLocaleString();
+      document.getElementById('ui-firecrackers').textContent = state.firecrackers.toLocaleString();
+      document.getElementById('shop-fc-count').textContent = state.firecrackers.toLocaleString();
+      document.getElementById('season-badge').textContent = `第 ${state.season} 届`;
+      document.getElementById('stage-badge').textContent = STAGE_NAMES[state.stageIndex];
+
+      // 盈亏、ROI 与段位
+      const pnl = state.stats.totalPnlTickets;
+      const staked = state.stats.totalStakedTickets;
+      const roi = staked > 0 ? ((pnl / staked) * 100).toFixed(1) : '0.0';
+      const pnlEl = document.getElementById('ui-pnl');
+      pnlEl.textContent = `${pnl >= 0 ? '+' : ''}${pnl.toLocaleString()} 券`;
+      pnlEl.className = `font-black font-mono ${pnl > 0 ? 'text-emerald-400' : pnl < 0 ? 'text-rose-400' : 'text-gray-200'}`;
+
+      const roiEl = document.getElementById('ui-roi');
+      roiEl.textContent = `${pnl >= 0 ? '+' : ''}${roi}%`;
+      roiEl.className = `font-black font-mono ${pnl > 0 ? 'text-emerald-300' : pnl < 0 ? 'text-rose-400' : 'text-gray-300'}`;
+
+      const rank = getPlayerRank();
+      const rankEl = document.getElementById('ui-rank-badge');
+      rankEl.textContent = rank.name;
+      rankEl.className = `px-1.5 py-0.5 rounded text-[10px] font-black border ${rank.cls}`;
+
+      // 模式按钮样式
+      const btnH = document.getElementById('mode-hardcore');
+      const btnF = document.getElementById('mode-fun');
+      const ruleBadge = document.getElementById('mode-rule-badge');
+      if (state.mode === 'hardcore') {
+        btnH.className = 'px-2.5 py-1 rounded-lg font-bold transition bg-amber-500/25 text-amber-200 border border-amber-400/60';
+        btnF.className = 'px-2.5 py-1 rounded-lg font-bold transition text-gray-400 hover:text-gray-200 border border-transparent';
+        ruleBadge.textContent = '10%抽水 · 大额实时稀释赔率';
+      } else {
+        btnF.className = 'px-2.5 py-1 rounded-lg font-bold transition bg-purple-500/25 text-purple-200 border border-purple-400/60';
+        btnH.className = 'px-2.5 py-1 rounded-lg font-bold transition text-gray-400 hover:text-gray-200 border border-transparent';
+        ruleBadge.textContent = '娱乐模式 · 0抽水高回报';
+      }
+
+      // 佩戴称号与光环
+      const titleEl = document.getElementById('ui-equipped-title');
+      if (state.equippedTitle) {
+        titleEl.textContent = state.equippedTitle;
+        titleEl.classList.remove('hidden');
+      } else {
+        titleEl.classList.add('hidden');
+      }
+      const emblem = document.getElementById('header-emblem');
+      emblem.classList.remove('aura-gold', 'aura-abyss', 'aura-crimson');
+      if (state.equippedAura) emblem.classList.add(state.equippedAura);
+
+      // 轮次指示器
+      for (let i = 0; i < 4; i++) {
+        const el = document.getElementById(`ind-${i}`);
+        if (i === state.stageIndex) el.className = 'px-3 py-1 rounded-full border font-bold border-amber-400 bg-amber-500/25 text-amber-200 shadow';
+        else if (i < state.stageIndex) el.className = 'px-3 py-1 rounded-full border font-bold border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+        else el.className = 'px-3 py-1 rounded-full border font-bold border-slate-700 bg-slate-900/60 text-gray-500';
+      }
+
+      // 赛丽亚低保检测
+      const hasLockedBets = Object.values(state.playerBets).some(b => b.locked);
+      document.getElementById('relief-box').classList.toggle('hidden', !(state.gold < 100000 && state.tickets === 0 && !hasLockedBets));
+    }
+
+    function renderBettingView() {
+      const matches = state.bracket[state.stageIndex];
+      document.getElementById('betting-title').textContent = `${STAGE_NAMES[state.stageIndex]} · ${state.mode === 'hardcore' ? '硬核盘口' : '娱乐高倍'}下注阶段`;
+
+      let lockedCount = 0;
+      let lockedTickets = 0;
+      Object.values(state.playerBets).forEach(b => {
+        if (b.locked) { lockedCount++; lockedTickets += b.amount; }
+      });
+      document.getElementById('round-bet-summary').textContent = `${lockedCount} 场 / ${lockedTickets.toLocaleString()} 张`;
+
+      const grid = document.getElementById('matches-grid');
+      grid.innerHTML = matches.map((m, idx) => {
+        const bet = state.playerBets[m.id] || { side: null, amount: 0, locked: false };
+        const pA = m.poolA + (bet.locked && bet.side === 'A' ? bet.amount : 0);
+        const pB = m.poolB + (bet.locked && bet.side === 'B' ? bet.amount : 0);
+        const pctA = Math.round((pA / (pA + pB)) * 100);
+        const pctB = 100 - pctA;
+
+        const baseMultA = calcMultiplier(m, 'A', 0);
+        const baseMultB = calcMultiplier(m, 'B', 0);
+
+        // 实时计算稀释后赔率与预计净赚
+        let previewHtml = '';
+        if (!bet.locked && bet.side && bet.amount > 0) {
+          const beforeM = bet.side === 'A' ? baseMultA : baseMultB;
+          const afterM = calcMultiplier(m, bet.side, bet.amount);
+          const estReturn = Math.floor(bet.amount * afterM);
+          const estNet = estReturn - bet.amount;
+          const dropPct = (((beforeM - afterM) / beforeM) * 100).toFixed(1);
+          previewHtml = `
+            <div class="mt-2 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-amber-500/30 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+              <span class="text-gray-300">
+                赔率稀释：<strong class="text-gray-400">${beforeM.toFixed(2)}x</strong> ➔ <strong class="text-amber-300">${afterM.toFixed(2)}x</strong>
+                <span class="text-rose-400 text-[10px]">(-${dropPct}%)</span>
+              </span>
+              <span class="text-emerald-300 font-bold">预计净赚：+${estNet.toLocaleString()} 券</span>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="rpg-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <!-- 顶栏：组别、情报、总池 -->
+            <div class="flex items-center justify-between gap-2 text-xs border-b border-slate-700/60 pb-2">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-amber-300">第 ${idx + 1} 组</span>
+                ${m.intel ? `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${m.intel.cls}">${m.intel.text}</span>` : ''}
+              </div>
+              <span class="text-gray-400 font-mono">全服池：${(pA + pB).toLocaleString()} 券</span>
+            </div>
+
+            <!-- 双方 NPC 对比 -->
+            <div class="grid grid-cols-11 items-stretch gap-2">
+              <!-- NPC A -->
+              <div onclick="selectBetSide('${m.id}', 'A')" class="col-span-5 p-2.5 rounded-xl border cursor-pointer transition flex flex-col justify-between ${bet.side === 'A' ? 'border-amber-400 bg-amber-500/15 shadow-[0_0_14px_rgba(245,158,11,0.2)]' : 'border-slate-700/70 bg-black/30 hover:border-slate-500'} ${bet.locked ? 'pointer-events-none' : ''}">
+                <div>
+                  <div class="flex items-center gap-2 mb-1.5">
+                    <div class="w-11 h-11 rounded-xl overflow-hidden border border-amber-400/50 shrink-0">${getNpcAvatarSVG(m.npcA, 44)}</div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1">
+                        <span class="px-1 rounded text-[10px] font-black border ${TIER_BADGE[m.npcA.tier]}">${m.npcA.tier}</span>
+                        <span class="font-bold text-sm text-white truncate">${m.npcA.name}</span>
+                      </div>
+                      <div class="text-[10px] text-gray-400 truncate">${m.npcA.style} · ${m.npcA.title}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-1 mb-1.5">
+                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${m.npcA.status.cls}">${m.npcA.status.text}</span>
+                    <span class="text-[10px] text-gray-400 font-mono">HP ${m.npcA.hp}</span>
+                  </div>
+                  <div class="text-[10px] text-gray-400 mb-1.5 font-mono">攻 ${m.npcA.atkMin}-${m.npcA.atkMax} · 暴${m.npcA.crit}% · 闪${m.npcA.dodge}%</div>
+                </div>
+                <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800">
+                  <span>赔率 <strong class="text-amber-300 font-mono">${baseMultA.toFixed(2)}x</strong></span>
+                  <span class="text-gray-400 font-mono">${pctA}%</span>
+                </div>
+              </div>
+
+              <div class="col-span-1 flex items-center justify-center font-black italic text-amber-500/80 text-sm">VS</div>
+
+              <!-- NPC B -->
+              <div onclick="selectBetSide('${m.id}', 'B')" class="col-span-5 p-2.5 rounded-xl border cursor-pointer transition flex flex-col justify-between ${bet.side === 'B' ? 'border-rose-400 bg-rose-500/15 shadow-[0_0_14px_rgba(244,63,94,0.2)]' : 'border-slate-700/70 bg-black/30 hover:border-slate-500'} ${bet.locked ? 'pointer-events-none' : ''}">
+                <div>
+                  <div class="flex items-center gap-2 mb-1.5">
+                    <div class="w-11 h-11 rounded-xl overflow-hidden border border-rose-400/50 shrink-0">${getNpcAvatarSVG(m.npcB, 44)}</div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1">
+                        <span class="px-1 rounded text-[10px] font-black border ${TIER_BADGE[m.npcB.tier]}">${m.npcB.tier}</span>
+                        <span class="font-bold text-sm text-white truncate">${m.npcB.name}</span>
+                      </div>
+                      <div class="text-[10px] text-gray-400 truncate">${m.npcB.style} · ${m.npcB.title}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-1 mb-1.5">
+                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${m.npcB.status.cls}">${m.npcB.status.text}</span>
+                    <span class="text-[10px] text-gray-400 font-mono">HP ${m.npcB.hp}</span>
+                  </div>
+                  <div class="text-[10px] text-gray-400 mb-1.5 font-mono">攻 ${m.npcB.atkMin}-${m.npcB.atkMax} · 暴${m.npcB.crit}% · 闪${m.npcB.dodge}%</div>
+                </div>
+                <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800">
+                  <span>赔率 <strong class="text-rose-300 font-mono">${baseMultB.toFixed(2)}x</strong></span>
+                  <span class="text-gray-400 font-mono">${pctB}%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 支持率条 -->
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden flex">
+              <div class="bg-gradient-to-r from-amber-500 to-yellow-300 h-full transition-all duration-300" style="width: ${pctA}%"></div>
+              <div class="bg-gradient-to-r from-rose-400 to-red-600 h-full transition-all duration-300" style="width: ${pctB}%"></div>
+            </div>
+
+            <!-- 下注操作区 -->
+            ${bet.locked ? `
+              <div class="bg-indigo-950/60 border border-indigo-400/40 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                <span class="text-indigo-200 font-bold">🔒 已锁定：${bet.side === 'A' ? m.npcA.name : m.npcB.name} (${bet.amount} 券)</span>
+                <span class="text-amber-300 font-black font-mono">当前赔率 ${calcMultiplier(m, bet.side, 0).toFixed(2)}x · 预计返 ${Math.floor(bet.amount * calcMultiplier(m, bet.side, 0))} 券</span>
+              </div>
+            ` : `
+              <div class="bg-black/35 rounded-xl p-2.5 border border-slate-700/60">
+                <div class="flex items-center justify-between text-xs mb-2">
+                  <span class="text-gray-400">${bet.side ? `已选：<strong class="text-white">${bet.side === 'A' ? m.npcA.name : m.npcB.name}</strong>` : '点击上方选择支持的 NPC'}</span>
+                  <span class="text-indigo-300 font-bold font-mono">筹码：${bet.amount} / 1000</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button onclick="addBetAmount('${m.id}', 10)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-xs font-bold text-gray-200">+10</button>
+                  <button onclick="addBetAmount('${m.id}', 50)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-xs font-bold text-gray-200">+50</button>
+                  <button onclick="addBetAmount('${m.id}', 100)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-xs font-bold text-gray-200">+100</button>
+                  <button onclick="addBetAmount('${m.id}', 500)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-xs font-bold text-gray-200">+500</button>
+                  <button onclick="addBetAmount('${m.id}', 'max')" class="px-2 py-1 rounded bg-amber-500/25 hover:bg-amber-500/40 border border-amber-500/40 text-xs font-bold text-amber-200">MAX</button>
+                  <button onclick="clearBetDraft('${m.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-gray-400">清零</button>
+                  <button onclick="lockBet('${m.id}')" ${(!bet.side || bet.amount <= 0) ? 'disabled' : ''} class="ml-auto btn-gold px-3 py-1 rounded-lg text-xs">锁定下注</button>
+                </div>
+                ${previewHtml}
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectBetSide(matchId, side) {
+      if (!state.playerBets[matchId]) state.playerBets[matchId] = { side, amount: 0, locked: false };
+      if (state.playerBets[matchId].locked) return;
+      state.playerBets[matchId].side = side;
+      SoundFX.chip();
+      renderBettingView();
+    }
+
+    function addBetAmount(matchId, delta) {
+      if (!state.playerBets[matchId] || !state.playerBets[matchId].side) {
+        showToast('请先点击选择要支持的 NPC！', 'warn');
+        return;
+      }
+      const bet = state.playerBets[matchId];
+      if (bet.locked) return;
+      if (delta === 'max') bet.amount = Math.min(1000, state.tickets);
+      else bet.amount = Math.min(1000, Math.min(state.tickets, bet.amount + delta));
+      SoundFX.chip();
+      renderBettingView();
+    }
+
+    function clearBetDraft(matchId) {
+      if (state.playerBets[matchId] && !state.playerBets[matchId].locked) {
+        state.playerBets[matchId].amount = 0;
+        renderBettingView();
+      }
+    }
+
+    function lockBet(matchId) {
+      const bet = state.playerBets[matchId];
+      if (!bet || !bet.side || bet.amount <= 0 || bet.locked) return;
+      if (bet.amount > state.tickets) {
+        showToast('助威券不足，请前往商店购买！', 'error');
+        return;
+      }
+      state.tickets -= bet.amount;
+      bet.locked = true;
+      saveState();
+      SoundFX.coin();
+      showToast(`已锁定下注 ${bet.amount} 张助威券！`, 'success');
+      renderAll();
+    }
+
+    /* =========================================================================
+       6. 纯数字对砍演出系统 (1x / 2x / 4x + 暴击震屏 + KO)
+       ========================================================================= */
+    let currentRoundResults = [];
+
+    function setBattleSpeed(spd) {
+      state.battleSpeed = spd;
+      [1, 2, 4].forEach(s => {
+        document.getElementById(`speed-${s}x`).className = s === spd
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold border border-amber-400 bg-amber-500/20 text-amber-200'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-600 bg-slate-800 text-slate-300';
+      });
+    }
+
+    function skipAllBattles() {
+      state.skipRequested = true;
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms / state.battleSpeed));
+    }
+
+    function simulateMatchSteps(match) {
+      let hpA = match.npcA.hp;
+      let hpB = match.npcB.hp;
+      const steps = [];
+      let turn = Math.random() < 0.5 ? 'A' : 'B';
+
+      while (hpA > 0 && hpB > 0) {
+        const attacker = turn === 'A' ? match.npcA : match.npcB;
+        const defender = turn === 'A' ? match.npcB : match.npcA;
+        const isDodge = Math.random() * 100 < defender.dodge;
+
+        if (isDodge) {
+          steps.push({
+            attacker: turn, type: 'dodge', dmg: 0, hpA, hpB,
+            text: `${defender.name} 灵巧闪避了 ${attacker.name} 的攻击！`
+          });
+        } else {
+          const isCrit = Math.random() * 100 < attacker.crit;
+          const rawAtk = attacker.atkMin + Math.random() * (attacker.atkMax - attacker.atkMin);
+          const dmg = Math.max(25, Math.round(rawAtk * attacker.status.realMod * (isCrit ? 1.72 : 1)));
+          if (turn === 'A') hpB = Math.max(0, hpB - dmg);
+          else hpA = Math.max(0, hpA - dmg);
+
+          steps.push({
+            attacker: turn, type: isCrit ? 'crit' : 'hit', dmg, hpA, hpB,
+            text: isCrit
+              ? `💥 暴击！${attacker.name} 重创 ${defender.name}，造成 ${dmg} 点伤害！`
+              : `${attacker.name} 普通攻击命中 ${defender.name}，造成 ${dmg} 点伤害。`
+          });
+        }
+        turn = turn === 'A' ? 'B' : 'A';
+      }
+      return { winner: hpA > 0 ? 'A' : 'B', steps };
+    }
+
+    async function startBattlePhase() {
+      const matches = state.bracket[state.stageIndex];
+      state.battleRunning = true;
+      state.skipRequested = false;
+      showView('view-battle');
+
+      currentRoundResults = matches.map(m => {
+        const sim = simulateMatchSteps(m);
+        m.winner = sim.winner;
+        return { match: m, steps: sim.steps };
+      });
+
+      const betIndices = [];
+      matches.forEach((m, i) => {
+        if (state.playerBets[m.id] && state.playerBets[m.id].locked) betIndices.push(i);
+      });
+      const playQueue = betIndices.length > 0 ? betIndices : [0];
+
+      document.getElementById('battle-tabs').innerHTML = matches.map((m, i) => {
+        const isBet = state.playerBets[m.id] && state.playerBets[m.id].locked;
+        return `<span id="btab-${i}" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${isBet ? 'border-indigo-400/60 bg-indigo-500/20 text-indigo-200' : 'border-slate-700 bg-slate-800/70 text-gray-400'}">${isBet ? '🎫 ' : ''}第${i + 1}组</span>`;
+      }).join('');
+
+      for (const idx of playQueue) {
+        if (state.skipRequested) break;
+        matches.forEach((_, i) => {
+          const el = document.getElementById(`btab-${i}`);
+          if (el) {
+            el.classList.toggle('ring-2', i === idx);
+            el.classList.toggle('ring-amber-400', i === idx);
+          }
+        });
+        await playSingleBattleAnimation(currentRoundResults[idx].match, currentRoundResults[idx].steps, idx);
+        if (!state.skipRequested) await sleep(550);
+      }
+
+      state.battleRunning = false;
+      openSettlementModal();
+    }
+
+    function spawnDamageText(side, text, isCrit, isDodge) {
+      const container = document.getElementById(side === 'left' ? 'dmg-left' : 'dmg-right');
+      const el = document.createElement('div');
+      el.className = 'float-dmg ' + (isDodge ? 'text-sky-300 text-lg' : isCrit ? 'text-red-500 text-2xl sm:text-3xl' : 'text-amber-200 text-xl');
+      el.textContent = text;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 800);
+    }
+
+    async function playSingleBattleAnimation(match, steps, matchIdx) {
+      const leftBox = document.getElementById('fighter-left-box');
+      const rightBox = document.getElementById('fighter-right-box');
+      const stageEl = document.getElementById('arena-stage');
+      const koBanner = document.getElementById('ko-banner');
+      const logEl = document.getElementById('battle-log');
+
+      koBanner.classList.add('hidden');
+      document.getElementById('arena-match-label').textContent = `${STAGE_NAMES[state.stageIndex]} · 第 ${matchIdx + 1} 组对决`;
+      const bet = state.playerBets[match.id];
+      document.getElementById('arena-bet-badge').textContent = (bet && bet.locked)
+        ? `🎫 你押注了 ${bet.side === 'A' ? match.npcA.name : match.npcB.name} (${bet.amount} 张)`
+        : '👀 观战模式（未下注）';
+
+      document.getElementById('left-avatar').innerHTML = getNpcAvatarSVG(match.npcA, 128);
+      document.getElementById('right-avatar').innerHTML = getNpcAvatarSVG(match.npcB, 128);
+      document.getElementById('left-name').textContent = `[${match.npcA.tier}] ${match.npcA.name}`;
+      document.getElementById('right-name').textContent = `[${match.npcB.tier}] ${match.npcB.name}`;
+      document.getElementById('left-status').textContent = match.npcA.status.text;
+      document.getElementById('right-status').textContent = match.npcB.status.text;
+
+      const updateBars = (hpA, hpB) => {
+        document.getElementById('left-hp-bar').style.width = Math.max(0, (hpA / match.npcA.hp) * 100) + '%';
+        document.getElementById('right-hp-bar').style.width = Math.max(0, (hpB / match.npcB.hp) * 100) + '%';
+        document.getElementById('left-hp-text').textContent = `${hpA} / ${match.npcA.hp}`;
+        document.getElementById('right-hp-text').textContent = `${hpB} / ${match.npcB.hp}`;
+      };
+
+      updateBars(match.npcA.hp, match.npcB.hp);
+      logEl.innerHTML = `<div class="text-amber-300 font-bold">⚔️ ${match.npcA.name} VS ${match.npcB.name}，纯数字对砍开始！</div>`;
+      await sleep(340);
+
+      for (const step of steps) {
+        if (state.skipRequested) return;
+        const isLeftAtk = step.attacker === 'A';
+        const atkEl = isLeftAtk ? leftBox : rightBox;
+        const defEl = isLeftAtk ? rightBox : leftBox;
+
+        atkEl.classList.remove('anim-lunge-right', 'anim-lunge-left');
+        defEl.classList.remove('anim-hit', 'anim-dodge');
+        stageEl.classList.remove('anim-arena-shake');
+        void atkEl.offsetWidth;
+
+        atkEl.classList.add(isLeftAtk ? 'anim-lunge-right' : 'anim-lunge-left');
+
+        if (step.type === 'dodge') {
+          defEl.classList.add('anim-dodge');
+          SoundFX.dodge();
+          spawnDamageText(isLeftAtk ? 'right' : 'left', 'MISS!', false, true);
+        } else {
+          defEl.classList.add('anim-hit');
+          if (step.type === 'crit') {
+            stageEl.classList.add('anim-arena-shake');
+            SoundFX.crit();
+          } else {
+            SoundFX.hit();
+          }
+          spawnDamageText(isLeftAtk ? 'right' : 'left', (step.type === 'crit' ? '暴击 -' : '-') + step.dmg, step.type === 'crit', false);
+        }
+
+        updateBars(step.hpA, step.hpB);
+        const line = document.createElement('div');
+        line.className = step.type === 'crit' ? 'text-red-400 font-bold' : step.type === 'dodge' ? 'text-sky-300' : 'text-gray-300';
+        line.textContent = step.text;
+        logEl.appendChild(line);
+        logEl.scrollTop = logEl.scrollHeight;
+        await sleep(400);
+      }
+
+      koBanner.classList.remove('hidden');
+      const winnerNpc = match.winner === 'A' ? match.npcA : match.npcB;
+      const winLine = document.createElement('div');
+      winLine.className = 'text-emerald-400 font-black text-sm pt-1';
+      winLine.textContent = `🏆 K.O.！${winnerNpc.name} 获得了本场胜利！`;
+      logEl.appendChild(winLine);
+      logEl.scrollTop = logEl.scrollHeight;
+      SoundFX.win();
+      await sleep(650);
+      koBanner.classList.add('hidden');
+    }
+
+    /* =========================================================================
+       7. 结算与晋级流程
+       ========================================================================= */
+    function openSettlementModal() {
+      const matches = state.bracket[state.stageIndex];
+      const listEl = document.getElementById('settle-list');
+      let totalSpent = 0;
+      let totalReturn = 0;
+      let totalFc = 0;
+      let html = '';
+
+      matches.forEach((m, i) => {
+        const winnerNpc = m.winner === 'A' ? m.npcA : m.npcB;
+        const bet = state.playerBets[m.id];
+
+        if (bet && bet.locked) {
+          totalSpent += bet.amount;
+          state.stats.totalBets++;
+          state.stats.totalStakedTickets += bet.amount;
+          const won = bet.side === m.winner;
+          const mult = calcMultiplier(m, bet.side, 0);
+          const pickNpc = bet.side === 'A' ? m.npcA : m.npcB;
+
+          if (won) {
+            const ret = Math.floor(bet.amount * mult);
+            totalReturn += ret;
+            state.tickets += ret;
+            state.stats.wins++;
+            if (mult > state.stats.maxMult) state.stats.maxMult = mult;
+            state.stats.history.unshift({
+              stage: `第${state.season}届 ${STAGE_NAMES[state.stageIndex]}`,
+              npc: pickNpc.name,
+              bet: bet.amount,
+              result: `+${ret - bet.amount} 张 (${mult.toFixed(2)}x)`,
+              won: true
+            });
+
+            html += `
+              <div class="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 flex justify-between items-center">
+                <div>
+                  <div class="font-bold text-emerald-300">✅ 第${i + 1}组 · 押中 ${pickNpc.name}！</div>
+                  <div class="text-xs text-gray-300">投入 ${bet.amount} 张 · 终盘赔率 ${mult.toFixed(2)}x</div>
+                </div>
+                <div class="text-right font-black text-amber-300">+${ret} 张</div>
+              </div>
+            `;
+          } else {
+            const fc = Math.floor(bet.amount / 10);
+            totalFc += fc;
+            state.firecrackers += fc;
+            state.stats.history.unshift({
+              stage: `第${state.season}届 ${STAGE_NAMES[state.stageIndex]}`,
+              npc: pickNpc.name,
+              bet: bet.amount,
+              result: `-${bet.amount} 张 (赠${fc}爆竹)`,
+              won: false
+            });
+
+            html += `
+              <div class="p-3 rounded-xl bg-rose-950/40 border border-rose-500/35 flex justify-between items-center">
+                <div>
+                  <div class="font-bold text-rose-300">❌ 第${i + 1}组 · ${pickNpc.name} 落败</div>
+                  <div class="text-xs text-gray-400">胜者：${winnerNpc.name} · 投入 ${bet.amount} 张</div>
+                </div>
+                <div class="text-right text-xs font-bold text-rose-200">赠 🧨 ${fc} 个</div>
+              </div>
+            `;
+          }
+        }
+      });
+
+      if (!html) html = `<div class="text-center text-gray-400 py-6">本轮未下注，纯享硬核观战！</div>`;
+
+      const net = totalReturn - totalSpent;
+      state.stats.totalPnlTickets += net;
+      if (state.stats.history.length > 30) state.stats.history.length = 30;
+      saveState();
+
+      document.getElementById('settle-title').textContent = `${STAGE_NAMES[state.stageIndex]} · 结算战报`;
+      listEl.innerHTML = html;
+      document.getElementById('settle-summary').innerHTML = `
+        <div>本轮净盈亏：<strong class="${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${net >= 0 ? '+' : ''}${net} 张助威券</strong></div>
+        <div>获得爆竹：<strong class="text-rose-300">🧨 ${totalFc} 个</strong></div>
+      `;
+      document.getElementById('btn-next-round').textContent = state.stageIndex === 3 ? '🏆 前往冠军颁奖典礼' : `进入 ${STAGE_NAMES[state.stageIndex + 1]} ➔`;
+      updateHeaderUI();
+      openModal('settlement-modal');
+    }
+
+    function proceedAfterSettlement() {
+      closeModal('settlement-modal');
+      const currentMatches = state.bracket[state.stageIndex];
+      const winners = currentMatches.map(m => (m.winner === 'A' ? m.npcA : m.npcB));
+
+      if (state.stageIndex === 3) {
+        const champ = winners[0];
+        state.stats.champions.unshift({ season: state.season, npc: champ });
+        saveState();
+        document.getElementById('champ-season-title').textContent = `第 ${state.season} 届总冠军诞生！`;
+        document.getElementById('champ-avatar').innerHTML = getNpcAvatarSVG(champ, 144);
+        document.getElementById('champ-name').textContent = champ.name;
+        document.getElementById('champ-title').textContent = champ.title;
+        showView('view-champion');
+        launchFireworkBurst(5);
+        SoundFX.win();
+      } else {
+        state.stageIndex++;
+        const nextMatches = [];
+        for (let i = 0; i < winners.length; i += 2) {
+          nextMatches.push(createMatch(`s${state.season}-r${state.stageIndex}-m${i / 2}`, winners[i], winners[i + 1], state.stageIndex));
+        }
+        state.bracket[state.stageIndex] = nextMatches;
+        state.playerBets = {};
+        showView('view-betting');
+        renderAll();
+      }
+    }
+
+    function startNextSeason() {
+      state.season++;
+      saveState();
+      initSeason();
+      showToast(`第 ${state.season} 届阿拉德争霸赛正式开幕！`, 'success');
+    }
+
+    /* =========================================================================
+       8. 商店（买卖券、称号光环、爆竹、低保）
+       ========================================================================= */
+    function buyTickets(amount) {
+      const maxCanBuy = Math.floor(state.gold / 100000);
+      const count = amount === 'all' ? maxCanBuy : amount;
+      if (count <= 0 || count > maxCanBuy) {
+        showToast('金币不足（10万金币 = 1张助威券）！', 'error');
+        return;
+      }
+      state.gold -= count * 100000;
+      state.tickets += count;
+      saveState();
+      SoundFX.coin();
+      showToast(`成功购买 ${count.toLocaleString()} 张助威券！`, 'success');
+      updateHeaderUI();
+    }
+
+    function sellTickets(amount) {
+      const count = amount === 'all' ? state.tickets : amount;
+      if (count <= 0 || count > state.tickets) {
+        showToast('助威券数量不足！', 'error');
+        return;
+      }
+      state.tickets -= count;
+      state.gold += count * 95000;
+      saveState();
+      SoundFX.coin();
+      showToast(`已回收 ${count.toLocaleString()} 张助威券，获得 ${formatGoldShort(count * 95000)} 金币`, 'info');
+      updateHeaderUI();
+    }
+
+    function renderCosmeticsShop() {
+      document.getElementById('cosmetics-list').innerHTML = COSMETICS.map(item => {
+        const owned = state.ownedCosmetics.includes(item.id);
+        const equipped = (item.type === 'title' && state.equippedTitle === item.name) ||
+                         (item.type === 'aura' && state.equippedAura === item.cls);
+        return `
+          <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-700/80">
+            <div>
+              <div class="font-bold text-amber-200">${item.name} <span class="text-[10px] text-gray-400 font-normal">(${item.type === 'title' ? '称号' : '光环'})</span></div>
+              <div class="text-[11px] text-gray-400">${item.desc}</div>
+            </div>
+            ${owned
+              ? `<button onclick="equipCosmetic('${item.id}')" class="px-3 py-1.5 rounded-lg font-bold ${equipped ? 'bg-emerald-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-gray-200'}">${equipped ? '已佩戴' : '佩戴'}</button>`
+              : `<button onclick="buyCosmetic('${item.id}')" class="px-3 py-1.5 rounded-lg btn-gold">${item.cost} 券</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buyCosmetic(id) {
+      const item = COSMETICS.find(c => c.id === id);
+      if (!item || state.tickets < item.cost) {
+        showToast('助威券不足！', 'error');
+        return;
+      }
+      state.tickets -= item.cost;
+      state.ownedCosmetics.push(id);
+      equipCosmetic(id);
+      SoundFX.win();
+      showToast(`已兑换并佩戴 ${item.name}！`, 'success');
+    }
+
+    function equipCosmetic(id) {
+      const item = COSMETICS.find(c => c.id === id);
+      if (!item) return;
+      if (item.type === 'title') state.equippedTitle = item.name;
+      if (item.type === 'aura') state.equippedAura = item.cls;
+      saveState();
+      updateHeaderUI();
+      renderCosmeticsShop();
+    }
+
+    function quickFirework() {
+      if (state.firecrackers <= 0) {
+        showToast('暂无观战爆竹，押错每10张助威券赠1个哦~', 'info');
+        return;
+      }
+      useFirecracker(1);
+    }
+
+    function useFirecracker(times) {
+      const count = Math.min(times, state.firecrackers);
+      if (count <= 0) {
+        showToast('没有观战爆竹啦！', 'warn');
+        return;
+      }
+      state.firecrackers -= count;
+      let goldGain = 0;
+      let ticketGain = 0;
+      for (let i = 0; i < count; i++) {
+        const r = Math.random();
+        if (r < 0.6) goldGain += (Math.floor(Math.random() * 6) + 2) * 100000;
+        else if (r < 0.9) ticketGain += Math.floor(Math.random() * 5) + 1;
+        else goldGain += 1000000;
+      }
+      state.gold += goldGain;
+      state.tickets += ticketGain;
+      saveState();
+      SoundFX.firework();
+      launchFireworkBurst(count > 1 ? 4 : 2);
+      showToast(`🧨 燃放 ${count} 个爆竹：获得 ${formatGoldShort(goldGain)} 金币` + (ticketGain ? `、${ticketGain} 张券` : ''), 'success');
+      updateHeaderUI();
+    }
+
+    function claimRelief() {
+      state.gold += 5000000;
+      saveState();
+      SoundFX.coin();
+      showToast('💖 已领取赛丽亚的 500万 救济金！', 'success');
+      updateHeaderUI();
+    }
+
+    /* =========================================================================
+       9. 弹窗、对阵图、战绩与 Toast
+       ========================================================================= */
+    function showView(id) {
+      ['view-betting', 'view-battle', 'view-champion'].forEach(v => {
+        document.getElementById(v).classList.toggle('hidden', v !== id);
+      });
+    }
+
+    function openModal(id) {
+      if (id === 'shop-modal') renderCosmeticsShop();
+      if (id === 'bracket-modal') renderBracketModal();
+      if (id === 'stats-modal') renderStatsModal();
+      updateHeaderUI();
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function renderBracketModal() {
+      document.getElementById('bracket-content').innerHTML = STAGE_NAMES.map((name, sIdx) => {
+        const matches = state.bracket[sIdx];
+        const cards = matches.length
+          ? matches.map(m => `
+              <div class="bg-black/40 border border-slate-700/80 rounded-lg p-2 space-y-1">
+                <div class="flex justify-between ${m.winner === 'A' ? 'text-amber-300 font-bold' : m.winner === 'B' ? 'text-gray-500 line-through' : 'text-gray-200'}">
+                  <span>${m.npcA.icon} [${m.npcA.tier}] ${m.npcA.name}</span><span>${m.winner === 'A' ? '👑' : ''}</span>
+                </div>
+                <div class="flex justify-between ${m.winner === 'B' ? 'text-amber-300 font-bold' : m.winner === 'A' ? 'text-gray-500 line-through' : 'text-gray-200'}">
+                  <span>${m.npcB.icon} [${m.npcB.tier}] ${m.npcB.name}</span><span>${m.winner === 'B' ? '👑' : ''}</span>
+                </div>
+              </div>
+            `).join('')
+          : `<div class="text-gray-500 italic text-center py-4">待晋级</div>`;
+
+        return `
+          <div class="space-y-2">
+            <div class="font-bold text-center py-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">${name}</div>
+            ${cards}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStatsModal() {
+      const s = state.stats;
+      document.getElementById('stat-pnl').textContent = (s.totalPnlTickets >= 0 ? '+' : '') + s.totalPnlTickets;
+      document.getElementById('stat-pnl').className = `text-base font-black mt-1 ${s.totalPnlTickets >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('stat-winrate').textContent = s.totalBets ? Math.round((s.wins / s.totalBets) * 100) + '%' : '0%';
+      document.getElementById('stat-maxmult').textContent = s.maxMult ? s.maxMult.toFixed(2) + 'x' : '0x';
+      document.getElementById('stat-totalstaked').textContent = s.totalStakedTickets.toLocaleString();
+
+      document.getElementById('hall-of-fame').innerHTML = s.champions.length
+        ? s.champions.map(c => `<span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 font-bold">第${c.season}届：${c.npc.icon} ${c.npc.name}</span>`).join('')
+        : '暂无记录，快来见证首届冠军吧！';
+
+      document.getElementById('bet-history-list').innerHTML = s.history.length
+        ? s.history.map(h => `
+            <div class="flex justify-between items-center bg-black/35 px-3 py-2 rounded-lg border border-slate-800">
+              <span class="text-gray-300">[${h.stage}] 押 <strong class="text-white">${h.npc}</strong> (${h.bet}张)</span>
+              <span class="font-bold ${h.won ? 'text-emerald-400' : 'text-rose-400'}">${h.result}</span>
+            </div>
+          `).join('')
+        : '<div class="text-gray-500">暂无押注记录</div>';
+    }
+
+    function showToast(msg, type = 'info') {
+      const colors = {
+        success: 'border-emerald-400/60 bg-emerald-950/90 text-emerald-100',
+        error: 'border-rose-400/60 bg-rose-950/90 text-rose-100',
+        warn: 'border-amber-400/60 bg-amber-950/90 text-amber-100',
+        info: 'border-indigo-400/60 bg-slate-900/95 text-indigo-100'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    function renderAll() {
+      updateHeaderUI();
+      renderBettingView();
+    }
+
+    /* =========================================================================
+       10. 全屏 Canvas 烟花粒子动画
+       ========================================================================= */
+    const fxCanvas = document.getElementById('fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let particles = [];
+
+    function resizeFxCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeFxCanvas);
+    resizeFxCanvas();
+
+    function launchFireworkBurst(count = 2) {
+      const palette = ['#f59e0b', '#fbbf24', '#f43f5e', '#38bdf8', '#a855f7', '#34d399'];
+      for (let b = 0; b < count; b++) {
+        setTimeout(() => {
+          const cx = window.innerWidth * (0.2 + Math.random() * 0.6);
+          const cy = window.innerHeight * (0.18 + Math.random() * 0.4);
+          const color = palette[Math.floor(Math.random() * palette.length)];
+          for (let i = 0; i < 45; i++) {
+            const angle = (Math.PI * 2 * i) / 45 + Math.random() * 0.2;
+            const speed = 2.2 + Math.random() * 5.8;
+            particles.push({
+              x: cx, y: cy,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              alpha: 1,
+              color,
+              size: 2 + Math.random() * 2.5
+            });
+          }
+        }, b * 200);
+      }
+    }
+
+    function animateFx() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.alpha -= 0.018;
+        if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+        fxCtx.globalAlpha = p.alpha;
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+      fxCtx.globalAlpha = 1;
+      requestAnimationFrame(animateFx);
+    }
+
+    window.onload = function () {
+      loadState();
+      initSeason();
+      animateFx();
+    };
+  </script>
+</body>
+</html>
