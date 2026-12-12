@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星猫塔罗 · Gemini Star Cat Tarot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #09081a;
+      --bg-mid: #171236;
+      --star-gold: #f5d380;
+      --rose-pink: #f8a8d0;
+      --holo-cyan: #7ee8fa;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', 'Noto Sans SC', sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(126, 232, 250, 0.12) 0%, transparent 38%),
+        radial-gradient(circle at 85% 18%, rgba(248, 168, 208, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 50% 0%, #22194f 0%, #130f2e 48%, #09081a 100%);
+      color: #f4f1ff;
+      overflow-x: hidden;
+    }
+
+    .font-serif-title {
+      font-family: 'Cinzel', 'Noto Sans SC', serif;
+    }
+
+    /* 星空背景画布：严禁阻挡交互 */
+    #starfieldCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .main-shell {
+      position: relative;
+      z-index: 2;
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* 星光玻璃面板 */
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(27, 21, 59, 0.82), rgba(12, 11, 32, 0.9));
+      border: 1px solid rgba(245, 211, 128, 0.24);
+      box-shadow:
+        0 18px 42px rgba(4, 3, 16, 0.68),
+        inset 0 1px 0 rgba(248, 168, 208, 0.18);
+      backdrop-filter: blur(12px);
+    }
+
+    /* 快捷提问标签 */
+    .quick-chip {
+      background: rgba(34, 28, 72, 0.72);
+      border: 1px solid rgba(248, 168, 208, 0.28);
+      color: #e9e4ff;
+      transition: all 0.18s ease;
+    }
+    .quick-chip:hover {
+      border-color: var(--star-gold);
+      color: var(--star-gold);
+      background: rgba(56, 42, 108, 0.85);
+    }
+
+    /* 牌阵选择卡片 */
+    .spread-btn {
+      text-align: left;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .spread-btn:hover {
+      border-color: rgba(248, 168, 208, 0.6);
+      transform: translateY(-2px);
+    }
+    .spread-btn.active {
+      background: linear-gradient(145deg, rgba(64, 42, 120, 0.9), rgba(26, 20, 62, 0.95));
+      border-color: var(--star-gold);
+      box-shadow:
+        0 0 24px rgba(245, 211, 128, 0.22),
+        inset 0 0 16px rgba(126, 232, 250, 0.12);
+    }
+
+    /* 主星光按钮 */
+    .btn-starlight {
+      background: linear-gradient(110deg, #f8a8d0 0%, #f5d380 55%, #b8f2ff 100%);
+      color: #16102b;
+      font-weight: 700;
+      box-shadow: 0 8px 26px rgba(248, 168, 208, 0.28);
+      transition: filter 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
+    }
+    .btn-starlight:hover:not(:disabled) {
+      filter: brightness(1.06);
+      box-shadow: 0 10px 30px rgba(245, 211, 128, 0.36);
+    }
+
+    /* 严格 9:16 卡牌框架（270x480 完美适配） */
+    .card-frame-9-16 {
+      aspect-ratio: 9 / 16;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      background: #120f2b;
+      border: 1.5px solid rgba(245, 211, 128, 0.68);
+      box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.58),
+        0 0 16px rgba(248, 168, 208, 0.16);
+    }
+
+    .card-frame-9-16 img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* 逆位仅旋转牌面图 */
+    .card-artwork-wrap {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-artwork-wrap.reversed img,
+    .card-artwork-wrap.reversed .svg-fallback-inner {
+      transform: rotate(180deg);
+    }
+
+    /* 22张抽牌网格 */
+    .deck-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+    @media (min-width: 640px) {
+      .deck-grid {
+        grid-template-columns: repeat(11, minmax(0, 1fr));
+        gap: 10px;
+      }
+    }
+
+    .deck-card-btn {
+      width: 100%;
+      padding: 0;
+      border: none;
+      background: transparent;
+      border-radius: 12px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, filter 0.2s ease;
+    }
+    .deck-card-btn:hover:not(:disabled) {
+      transform: translateY(-6px) scale(1.04);
+      filter: drop-shadow(0 0 12px rgba(245, 211, 128, 0.65));
+      z-index: 5;
+    }
+    .deck-card-btn.picked {
+      opacity: 0.16;
+      transform: scale(0.9);
+      pointer-events: none;
+    }
+
+    /* 洗牌动效 */
+    @keyframes shuffleFan {
+      0%, 100% { transform: translateX(0) rotate(0deg) scale(1); }
+      25% { transform: translateX(-28px) rotate(-8deg) scale(1.03); }
+      50% { transform: translateX(28px) rotate(8deg) scale(1.05); }
+      75% { transform: translateX(-14px) rotate(-4deg) scale(1.02); }
+    }
+    .shuffling-deck .shuffle-layer:nth-child(1) { animation: shuffleFan 0.62s ease-in-out infinite; }
+    .shuffling-deck .shuffle-layer:nth-child(2) { animation: shuffleFan 0.62s ease-in-out 0.14s infinite reverse; }
+    .shuffling-deck .shuffle-layer:nth-child(3) { animation: shuffleFan 0.62s ease-in-out 0.28s infinite; }
+
+    /* 3D 翻牌容器（严格 9:16） */
+    .reveal-card-slot {
+      width: 136px;
+    }
+    @media (min-width: 640px) {
+      .reveal-card-slot {
+        width: 178px;
+      }
+    }
+
+    .tarot-flip-btn {
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      perspective: 1200px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      display: block;
+      position: relative;
+    }
+
+    .tarot-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tarot-flip-btn.flipped .tarot-card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .tarot-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .tarot-face-front {
+      transform: rotateY(180deg);
+      border: 2px solid rgba(245, 211, 128, 0.85);
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.65),
+        0 0 24px rgba(126, 232, 250, 0.22);
+      background: #120f2b;
+    }
+
+    /* 翻牌星光爆发粒子 */
+    @keyframes sparklePop {
+      0% { opacity: 1; transform: translate(0, 0) scale(0.4); }
+      100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.25); }
+    }
+    .sparkle-particle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      pointer-events: none;
+      font-size: 14px;
+      z-index: 20;
+      animation: sparklePop 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 抽牌空位虚线框（9:16） */
+    .slot-placeholder {
+      width: 76px;
+      aspect-ratio: 9 / 16;
+      border-radius: 12px;
+      border: 1.5px dashed rgba(245, 211, 128, 0.42);
+      background: rgba(20, 17, 46, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.22s ease;
+    }
+    .slot-placeholder.next-target {
+      border-color: var(--rose-pink);
+      background: rgba(248, 168, 208, 0.1);
+      box-shadow: 0 0 18px rgba(248, 168, 208, 0.25);
+    }
+
+    /* 弹窗遮罩：关闭时严格 display: none */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(6, 5, 18, 0.86);
+      backdrop-filter: blur(8px);
+    }
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 动态星空画布 -->
+  <canvas id="starfieldCanvas"></canvas>
+
+  <!-- 主内容区 -->
+  <div class="main-shell max-w-5xl mx-auto px-4 py-6 sm:py-9 flex flex-col gap-6">
+
+    <!-- 顶部标题与工具栏 -->
+    <header class="flex flex-col items-center text-center gap-2.5">
+      <div class="flex items-center gap-3">
+        <span class="text-[#f5d380] text-sm sm:text-base opacity-85">✦ ✧</span>
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl glass-panel flex items-center justify-center p-2 shadow-lg">
+          <svg viewBox="0 0 64 64" class="w-full h-full" fill="none" aria-hidden="true">
+            <path d="M40 12C29 13 21 22 21 33C21 44 29.5 52.5 40.5 53C30.5 56 17.5 50 14 38.5C10.5 27 16.5 14.5 28 11C32 9.8 36.2 10.3 40 12Z" fill="url(#geminiMoonGrad)"/>
+            <path d="M27 27L29.5 19L35 24C36.8 23.6 38.7 23.6 40.5 24L46 19L48.5 27C50.2 29.2 50.8 32.1 50.1 35C49 39.6 44.3 42.5 37.8 42.5C31.3 42.5 26.6 39.6 25.5 35C24.8 32.1 25.4 29.2 27 27Z" fill="#171236" stroke="#f8a8d0" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M30.5 22.2L33.2 24.6L29.8 25.8L30.5 22.2Z" fill="#f5d380"/>
+            <path d="M45 22.2L42.3 24.6L45.7 25.8L45 22.2Z" fill="#7ee8fa"/>
+            <path d="M37.8 27L38.9 29.6L41.5 30.7L38.9 31.8L37.8 34.4L36.7 31.8L34.1 30.7L36.7 29.6L37.8 27Z" fill="#f5d380"/>
+            <defs>
+              <linearGradient id="geminiMoonGrad" x1="12" y1="10" x2="42" y2="54" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#f5d380"/>
+                <stop offset="0.55" stop-color="#f8a8d0"/>
+                <stop offset="1" stop-color="#7ee8fa"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <span class="text-[#7ee8fa] text-sm sm:text-base opacity-85">✧ ✦</span>
+      </div>
+
+      <h1 class="font-serif-title text-2xl sm:text-4xl font-bold tracking-wider bg-gradient-to-r from-[#fff5d6] via-[#f8a8d0] to-[#7ee8fa] bg-clip-text text-transparent">
+        星猫塔罗 · Gemini Tarot
+      </h1>
+      <p class="text-xs sm:text-sm text-indigo-200/80 max-w-md">
+        专属 9:16 双子星猫卡组 · 在浩瀚星河下聆听知鱼本喵的命运低语
+      </p>
+
+      <!-- 图鉴按钮 + CDN 切换胶囊 -->
+      <div class="mt-1 flex flex-wrap items-center justify-center gap-2.5">
+        <button type="button" id="btnOpenGallery" class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium glass-panel border border-[#f5d380]/45 text-[#f5d380] hover:border-[#f8a8d0] hover:text-[#f8a8d0] transition-all flex items-center gap-1.5">
+          <span>✦</span> 22张卡面图鉴
+        </button>
+        <button type="button" id="btnToggleCdn" class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium glass-panel border border-[#7ee8fa]/40 text-[#7ee8fa] hover:border-[#f5d380] hover:text-[#f5d380] transition-all flex items-center gap-1.5" title="若图片加载较慢可一键切换图源">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+          <span id="cdnLabel">图源: jsDelivr 加速</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== 阶段 1：提问与牌阵选择 ==================== -->
+    <section id="stageSetup" class="glass-panel rounded-3xl p-5 sm:p-8 flex flex-col gap-6 animate-fade-up">
+      <!-- 提问输入 + 快捷标签 -->
+      <div class="flex flex-col gap-2.5">
+        <label for="questionInput" class="text-sm font-medium text-[#f5d380] flex items-center gap-1.5">
+          <span>✦</span> 写下你的困惑（可选）
+        </label>
+        <input
+          id="questionInput"
+          type="text"
+          maxlength="80"
+          placeholder="心中默念你的问题..."
+          class="w-full rounded-2xl bg-[#0c0a22]/85 border border-indigo-300/25 px-4 py-3.5 text-sm sm:text-base text-white placeholder-indigo-300/45 focus:outline-none focus:border-[#f8a8d0] focus:ring-2 focus:ring-[#f8a8d0]/25 transition-all"
+        />
+        <div class="flex flex-wrap items-center gap-2 pt-0.5" id="quickChips">
+          <span class="text-[11px] text-indigo-300/70">快捷填入：</span>
+          <button type="button" class="quick-chip px-3 py-1 rounded-full text-xs" data-q="今日星运如何？">今日星运</button>
+          <button type="button" class="quick-chip px-3 py-1 rounded-full text-xs" data-q="近期感情与人际关系的发展趋势？">近期感情</button>
+          <button type="button" class="quick-chip px-3 py-1 rounded-full text-xs" data-q="近期的学业或工作运势与突破口？">学业/工作</button>
+          <button type="button" class="quick-chip px-3 py-1 rounded-full text-xs" data-q="我心中正在考虑的这个决定可行吗？">这个决定可行吗</button>
+        </div>
+      </div>
+
+      <!-- 牌阵选择 -->
+      <div class="flex flex-col gap-3">
+        <div class="text-sm font-medium text-[#f5d380] flex items-center gap-1.5">
+          <span>✦</span> 选择占卜牌阵
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5" id="spreadOptions">
+          <button type="button" class="spread-btn active glass-panel rounded-2xl p-4 flex flex-col gap-2" data-spread="single">
+            <div class="w-full flex items-center justify-between">
+              <span class="text-base font-bold text-white">单牌 · 星光指引</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[#f5d380]/20 text-[#f5d380] font-semibold">1张</span>
+            </div>
+            <p class="text-xs text-indigo-200/75 leading-relaxed">
+              直击核心能量，适合每日星运、快速解惑或捕捉当下最重要的宇宙讯号。
+            </p>
+            <div class="mt-auto pt-2 text-[11px] text-[#f8a8d0]/95">牌位：当下启示</div>
+          </button>
+
+          <button type="button" class="spread-btn glass-panel rounded-2xl p-4 flex flex-col gap-2" data-spread="triangle">
+            <div class="w-full flex items-center justify-between">
+              <span class="text-base font-bold text-white">圣三角 · 时间流</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[#f8a8d0]/20 text-[#f8a8d0] font-semibold">3张</span>
+            </div>
+            <p class="text-xs text-indigo-200/75 leading-relaxed">
+              经典时间轴牌阵，串联事件的前因、现状与未来走向，看清命运脉络。
+            </p>
+            <div class="mt-auto pt-2 text-[11px] text-[#f8a8d0]/95">牌位：过去·溯源 / 现在·核心 / 未来·走向</div>
+          </button>
+
+          <button type="button" class="spread-btn glass-panel rounded-2xl p-4 flex flex-col gap-2" data-spread="gemini">
+            <div class="w-full flex items-center justify-between">
+              <span class="text-base font-bold text-white">双子星 · 抉择阵</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[#7ee8fa]/20 text-[#7ee8fa] font-semibold">3张</span>
+            </div>
+            <p class="text-xs text-indigo-200/75 leading-relaxed">
+              在两条星轨间犹豫不决时，为你照亮本心现状与两种选择的潜在发展。
+            </p>
+            <div class="mt-auto pt-2 text-[11px] text-[#f8a8d0]/95">牌位：现状·本心 / 路线A·星光 / 路线B·月影</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 开始按钮 -->
+      <div class="flex justify-center pt-2">
+        <button type="button" id="btnStartShuffle" class="btn-starlight px-9 py-3.5 rounded-full text-base tracking-wide flex items-center gap-2">
+          <span>✦</span> 开始洗牌占卜 <span>✦</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 阶段 2：洗牌与交互抽牌 ==================== -->
+    <section id="stagePick" class="hidden flex-col gap-5 animate-fade-up">
+      <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-sm">
+          <span class="text-[#f5d380]">✦</span>
+          <span id="pickStatusText" class="text-indigo-100 font-medium">正在为你洗牌，请静心冥想…</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnReshuffle" class="px-3.5 py-1.5 rounded-full text-xs text-[#7ee8fa] border border-[#7ee8fa]/35 hover:border-[#7ee8fa]/75 transition-all">
+            重新洗牌
+          </button>
+          <button type="button" id="btnBackSetup" class="px-3.5 py-1.5 rounded-full text-xs text-indigo-200/85 border border-indigo-300/30 hover:border-indigo-300/65 transition-all">
+            返回重选
+          </button>
+        </div>
+      </div>
+
+      <!-- 洗牌动画区（使用专属 back.jpeg） -->
+      <div id="shuffleAnimArea" class="glass-panel rounded-3xl py-12 flex flex-col items-center justify-center gap-5">
+        <div class="shuffling-deck relative w-[96px]" style="aspect-ratio: 9 / 16;">
+          <div class="shuffle-layer absolute inset-0" id="shuffleLayer1"></div>
+          <div class="shuffle-layer absolute inset-0" id="shuffleLayer2"></div>
+          <div class="shuffle-layer absolute inset-0" id="shuffleLayer3"></div>
+        </div>
+        <p class="text-sm text-[#f5d380] tracking-widest animate-pulse">星光洗牌中 · 连接你的直觉…</p>
+      </div>
+
+      <!-- 22张可点选牌阵 -->
+      <div id="deckArea" class="hidden glass-panel rounded-3xl p-4 sm:p-6 flex-col items-center gap-4">
+        <div class="w-full flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs sm:text-sm text-indigo-200/80">凭直觉点击任意一张星猫牌背，或一键随机抽取：</p>
+          <button type="button" id="btnQuickDraw" class="btn-starlight px-5 py-2.5 rounded-full text-xs sm:text-sm flex items-center gap-1.5">
+            ✨ 星光随机抽牌
+          </button>
+        </div>
+        <div id="deckGrid" class="deck-grid"></div>
+      </div>
+
+      <!-- 已抽出的牌位预览 -->
+      <div id="pickSlotsArea" class="flex flex-wrap items-center justify-center gap-4 sm:gap-7 py-2"></div>
+    </section>
+
+    <!-- ==================== 阶段 3：3D 翻牌与深度解读 ==================== -->
+    <section id="stageReveal" class="hidden flex-col gap-6 animate-fade-up">
+      <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-col">
+          <span id="revealSpreadTitle" class="text-sm font-bold text-[#f5d380]"></span>
+          <span id="revealQuestionDisplay" class="text-xs text-indigo-200/80 mt-0.5"></span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button type="button" id="btnFlipAll" class="btn-starlight px-4 py-2 rounded-full text-xs sm:text-sm">
+            一键翻开全部 ✦
+          </button>
+          <button type="button" id="btnResetReading" class="px-4 py-2 rounded-full text-xs sm:text-sm border border-[#f8a8d0]/50 text-[#f8a8d0] hover:bg-[#f8a8d0]/15 transition-all">
+            重新占卜
+          </button>
+        </div>
+      </div>
+
+      <!-- 3D 翻牌展示区 -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-8 flex flex-col items-center gap-4">
+        <p id="flipHintText" class="text-xs sm:text-sm text-indigo-200/85 text-center">
+          点击下方牌面逐一揭晓星光启示 · 点击已翻开卡牌可放大欣赏
+        </p>
+        <div id="revealSlots" class="flex flex-wrap items-start justify-center gap-5 sm:gap-9 w-full"></div>
+      </div>
+
+      <!-- 阶段 4：完整解读报告（全部翻开后自动呈现） -->
+      <div id="readingSection" class="hidden flex-col gap-5 animate-fade-up">
+        <div id="readingDetails" class="flex flex-col gap-4"></div>
+
+        <!-- 知鱼的星猫寄语 -->
+        <div class="glass-panel rounded-3xl p-5 sm:p-7 flex flex-col gap-3 border border-[#f8a8d0]/40">
+          <div class="flex items-center gap-2 text-lg font-bold text-[#f5d380]">
+            <span>✦</span> 知鱼的星猫寄语 <span>🐱</span>
+          </div>
+          <p id="overallSummaryText" class="text-sm sm:text-base text-indigo-100/95 leading-relaxed"></p>
+          <div class="mt-2 pt-3 border-t border-indigo-300/20 flex items-center justify-between flex-wrap gap-3">
+            <span class="text-xs text-[#f8a8d0]">—— 双子星光已为你点亮，才不是因为担心你才说这么多呢喵 🐾</span>
+            <button type="button" id="btnResetBottom" class="btn-starlight px-6 py-2.5 rounded-full text-sm">
+              再来一局 ✦
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-indigo-300/50 py-3">
+      星猫塔罗 · Gemini Star Cat Tarot · 专属 9:16 塔罗卡组 · 仅供心灵探索与趣味指引
+    </footer>
+  </div>
+
+  <!-- ==================== 22张卡面图鉴弹窗 ==================== -->
+  <div id="galleryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="galleryTitle">
+    <div class="glass-panel rounded-3xl w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 border-b border-indigo-300/20 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="galleryTitle" class="font-serif-title text-lg sm:text-xl font-bold text-[#f5d380] flex items-center gap-2">
+            <span>✦</span> 22张卡面图鉴 · Gemini Tarot
+          </h2>
+          <p class="text-xs text-indigo-200/75 mt-0.5">专属星猫卡背与全部 22 张大阿卡纳（点击任意卡牌可放大查看详情）</p>
+        </div>
+        <button type="button" id="btnCloseGallery" class="w-10 h-10 rounded-full bg-indigo-950/85 border border-indigo-300/35 text-indigo-100 hover:border-[#f8a8d0] hover:text-[#f8a8d0] flex items-center justify-center text-lg transition-all" aria-label="关闭图鉴">
+          ×
+        </button>
+      </div>
+      <div id="galleryGrid" class="p-4 sm:p-6 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 单卡放大欣赏 Lightbox 弹窗 ==================== -->
+  <div id="lightboxModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="glass-panel rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-fade-up">
+      <div class="px-5 py-3.5 border-b border-indigo-300/20 flex items-center justify-between gap-3">
+        <h3 id="lightboxTitle" class="font-serif-title text-base sm:text-lg font-bold text-[#f5d380]"></h3>
+        <button type="button" id="btnCloseLightbox" class="w-9 h-9 rounded-full bg-indigo-950/85 border border-indigo-300/35 text-indigo-100 hover:border-[#f8a8d0] hover:text-[#f8a8d0] flex items-center justify-center text-lg transition-all" aria-label="关闭放大视图">
+          ×
+        </button>
+      </div>
+      <div id="lightboxBody" class="p-5 overflow-y-auto flex flex-col sm:flex-row items-center sm:items-start gap-5"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ==================== 1. 动态星空画布 ==================== */
+      function initStarfield() {
+        const canvas = document.getElementById('starfieldCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+
+        function resize() {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+          const count = Math.min(120, Math.floor((canvas.width * canvas.height) / 11500));
+          stars = Array.from({ length: count }, (_, i) => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 1.55 + 0.4,
+            phase: Math.random() * Math.PI * 2,
+            speed: Math.random() * 0.018 + 0.005,
+            color: i % 8 === 0 ? '#f5d380' : (i % 10 === 0 ? '#f8a8d0' : (i % 13 === 0 ? '#7ee8fa' : '#e6e4ff'))
+          }));
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        function animate() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (const s of stars) {
+            s.phase += s.speed;
+            ctx.globalAlpha = 0.22 + 0.72 * (0.5 + 0.5 * Math.sin(s.phase));
+            ctx.fillStyle = s.color;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          requestAnimationFrame(animate);
+        }
+        animate();
+      }
+
+      /* ==================== 2. 双 CDN 图源配置与 22 张大阿卡纳数据 ==================== */
+      const CDN_SOURCES = {
+        jsdelivr: {
+          label: '图源: jsDelivr 加速',
+          base: 'https://cdn.jsdelivr.net/gh/June-szmy/mini-web-collection@main/material/Gemini_Tarot/'
+        },
+        raw: {
+          label: '图源: GitHub 原链',
+          base: 'https://raw.githubusercontent.com/June-szmy/mini-web-collection/main/material/Gemini_Tarot/'
+        }
+      };
+
+      const CARD_BACK_FILE = 'back.jpeg';
+
+      const MAJOR_ARCANA = [
+        {
+          id: 0, roman: '0', nameCn: '愚者', nameEn: 'The Fool', glyph: '☀',
+          file: 'Gemini_Tarot_0_TheFool.png',
+          upKeywords: ['全新起点', '自由无畏', '纯真直觉'],
+          revKeywords: ['鲁莽冲动', '犹豫不决', '忽视风险'],
+          up: {
+            general: '宇宙正为你铺开全新的星图，未知里藏着最珍贵的惊喜。放下过往标签，轻装上阵去拥抱新体验吧。',
+            love: '关系充满新鲜感与纯粹心动，适合轻松约会或真诚表达好感，单身者容易遇到意想不到的缘分。',
+            career: '非常适合开启新项目、学习新技能或尝试跨界创意，别被旧经验束缚住想象力。',
+            advice: '相信你的第一直觉，先迈出小小的一步，路会在脚下自然展开。'
+          },
+          rev: {
+            general: '你可能因害怕犯错而迟迟不敢启程，或一时兴起忽略了现实细节。保留好奇心，但要系好安全带。',
+            love: '情绪容易忽冷忽热或逃避承诺，先理清自己真正想要的相处模式再做表态。',
+            career: '计划尚不够周全，贸然行动容易返工，建议先补齐关键信息再推进。',
+            advice: '花十分钟列出最坏情况与应对方案，心稳了脚步自然就稳。'
+          }
+        },
+        {
+          id: 1, roman: 'I', nameCn: '魔术师', nameEn: 'The Magician', glyph: '∞',
+          file: 'Gemini_Tarot_I_TheMagician.png',
+          upKeywords: ['创造显化', '高效行动', '资源齐备'],
+          revKeywords: ['精力分散', '自我怀疑', '华而不实'],
+          up: {
+            general: '你手中已经握齐了实现目标所需的工具与才华。此刻是最强的显化期，把想法立刻化为行动！',
+            love: '魅力值拉满，主动沟通与制造小浪漫能迅速拉近彼此距离，掌握情感主动权。',
+            career: '思维敏锐、执行力在线，适合展示方案、谈判合作或攻克高难度任务。',
+            advice: '别再等待“完美时机”，现在就是把灵感落地的最佳时刻。'
+          },
+          rev: {
+            general: '点子很多却容易三心二意，或者因为不够自信而藏起了本该闪耀的锋芒。',
+            love: '注意沟通中的小误解或过度包装，真诚坦率远比技巧更能打动人心。',
+            career: '任务并行过多导致效率下降，先砍掉不重要的杂事，集中火力攻克主线。',
+            advice: '今天只专注完成一件最核心的事，找回掌控感。'
+          }
+        },
+        {
+          id: 2, roman: 'II', nameCn: '女祭司', nameEn: 'The High Priestess', glyph: '☾',
+          file: 'Gemini_Tarot_II_TheHighPriestess.png',
+          upKeywords: ['深层直觉', '静观其变', '内在智慧'],
+          revKeywords: ['忽视直觉', '情绪压抑', '内心浮躁'],
+          up: {
+            general: '答案不在喧闹的外界，而在你安静下来的内心深处。现在适合观察、倾听与沉淀。',
+            love: '情感细腻而含蓄，彼此心照不宣的默契正在升温，不必急于追问结果。',
+            career: '适合深度研究、复盘策略或暗中打磨作品，低调蓄力反而更有胜算。',
+            advice: '给自己留一段不被打扰的独处时间，灵感会悄悄浮现。'
+          },
+          rev: {
+            general: '外界的噪音干扰了你的判断，或者你在刻意回避一个内心早已察觉的真相。',
+            love: '把委屈藏在心里容易酿成隔阂，试着用温和的方式说出你的真实感受。',
+            career: '信息尚不透明，切忌听信传言做决定，先核实一手事实。',
+            advice: '停止过度刷信息，深呼吸三次，听听自己最真实的直觉。'
+          }
+        },
+        {
+          id: 3, roman: 'III', nameCn: '皇后', nameEn: 'The Empress', glyph: '♀',
+          file: 'Gemini_Tarot_III_TheEmpress.png',
+          upKeywords: ['丰盛滋养', '爱与美', '创造力'],
+          revKeywords: ['过度付出', '创意枯竭', '忽视自我'],
+          up: {
+            general: '充满温暖与丰饶的能量！过往倾注心血的事物正在开花结果，尽情享受生活的美好吧。',
+            love: '温柔体贴的氛围包裹着你，感情甜蜜滋养，适合共度美食、旅行等感官美好的时光。',
+            career: '审美与创意灵感充沛，团队合作融洽，项目正步入稳步收获期。',
+            advice: '好好犒劳自己一顿美食或一次放松，丰盛的心态会吸引更多好运。'
+          },
+          rev: {
+            general: '你可能把太多精力花在照顾别人或焦虑结果上，忘了给自己浇水充电。',
+            love: '过度迁就容易让自己委屈，健康的爱需要双向滋养与清晰边界。',
+            career: '灵感暂时卡壳，硬憋不如换个环境散散步，让大脑透透气。',
+            advice: '今天请把“取悦自己”排在待办清单的第一位。'
+          }
+        },
+        {
+          id: 4, roman: 'IV', nameCn: '皇帝', nameEn: 'The Emperor', glyph: '♈',
+          file: 'Gemini_Tarot_IV_TheEmperor.png',
+          upKeywords: ['秩序掌控', '坚定稳固', '理性决断'],
+          revKeywords: ['固执僵化', '控制欲强', '压力过大'],
+          up: {
+            general: '理性、规则与清晰的结构将带给你十足的安全感。明确目标与边界，稳稳拿下这一局。',
+            love: '关系踏实可靠，承诺与责任感是核心关键词，用实际行动表达关心最加分。',
+            career: '领导力与统筹力突出，适合制定长期规划、建立流程或独立挑大梁。',
+            advice: '把大目标拆解成可执行的时间表，按部就班就能赢得胜利。'
+          },
+          rev: {
+            general: '过度紧绷与强求完美正在消耗你的弹性，松开紧握的拳头反而能握住更多。',
+            love: '别在亲密关系里争输赢，多一点柔软和倾听，气氛会立刻缓和。',
+            career: '对流程或旧方法过于执着，听听他人建议可能会打开全新思路。',
+            advice: '允许事情有 20% 的不完美，给自己一点喘息空间。'
+          }
+        },
+        {
+          id: 5, roman: 'V', nameCn: '教皇', nameEn: 'The Hierophant', glyph: 'Keys',
+          file: 'Gemini_Tarot_V_TheHierophant.png',
+          upKeywords: ['传统智慧', '良师益友', '学习成长'],
+          revKeywords: ['打破常规', '独立思考', '观念革新'],
+          up: {
+            general: '遵循成熟的方法、向前辈请教或系统学习，会为你带来稳妥而长远的收获。',
+            love: '三观契合与长远陪伴尤为重要，适合认真探讨未来规划或融入彼此圈子。',
+            career: '贵人运与考学运佳，适合考证、深造、遵循行业规范稳步晋升。',
+            advice: '虚心向有经验的人取经，站在巨人的肩膀上能看得更远。'
+          },
+          rev: {
+            general: '旧的条条框框已经装不下你的成长，现在适合质疑“理所当然”，走出自己的风格。',
+            love: '不必按别人的模板谈恋爱，找到让你们俩都舒服的独特相处方式就好。',
+            career: '尝试打破常规流程，用新工具或新视角往往能带来惊喜突破。',
+            advice: '独立思考，听从内心真正认同的价值标准。'
+          }
+        },
+        {
+          id: 6, roman: 'VI', nameCn: '恋人', nameEn: 'The Lovers', glyph: '♊',
+          file: 'Gemini_Tarot_VI_TheLovers.png',
+          upKeywords: ['心意相通', '重要抉择', '真挚共鸣'],
+          revKeywords: ['犹豫摇摆', '价值分歧', '逃避选择'],
+          up: {
+            general: '双子星的能量在此闪耀！这既象征美好的灵魂共鸣，也代表你将做出一个忠于内心的关键选择。',
+            love: '双向奔赴、默契升温的绝佳信号！真诚敞开心扉，爱意会在彼此间自由流动。',
+            career: '合作运极佳，容易遇到志同道合的伙伴；面临机会选择时，选最让你心动的那一项。',
+            advice: '遵循本心做出选择，然后全心全意地投入其中。'
+          },
+          rev: {
+            general: '你可能正卡在两难拉扯中产生内耗，既想要 A 的安稳又舍不得 B 的自由。',
+            love: '沟通出现小温差，别靠猜，坐下来坦诚聊聊彼此的期待与底线。',
+            career: '合作分工需重新明确，避免因为目标不一致而互相牵扯精力。',
+            advice: '写下你最看重的三个原则，答案会立刻清晰起来。'
+          }
+        },
+        {
+          id: 7, roman: 'VII', nameCn: '战车', nameEn: 'The Chariot', glyph: '♋',
+          file: 'Gemini_Tarot_VII_TheChariot.png',
+          upKeywords: ['意志胜利', '全速前进', '克服阻力'],
+          revKeywords: ['方向迷失', '急躁失控', '动力不足'],
+          up: {
+            general: '只要锁定目标、稳住缰绳，任何阻力都会为你让路！把专注力聚成一束光，全速冲刺吧。',
+            love: '感情推进迅速，主动出击或一起奔赴共同目标能让关系迅速升温。',
+            career: '竞争运与突破运强劲，适合冲刺业绩、比赛竞标或攻克关键里程碑。',
+            advice: '别东张西望，盯紧终点线一鼓作气拿下它！'
+          },
+          rev: {
+            general: '油门踩得太猛却有点偏离航向，或者因为疲惫而暂时失去了前进的冲劲。',
+            love: '别急着催促关系进度，给彼此一点慢慢靠近的缓冲时间。',
+            career: '盲目加班不如先校准方向，确认当前努力真的在正确赛道上。',
+            advice: '先暂停五分钟看看地图，调好方向再重新出发。'
+          }
+        },
+        {
+          id: 8, roman: 'VIII', nameCn: '力量', nameEn: 'Strength', glyph: '♌',
+          file: 'Gemini_Tarot_VIII_Strength.png',
+          upKeywords: ['以柔克刚', '内在勇气', '温柔坚定'],
+          revKeywords: ['自我怀疑', '精力透支', '信心动摇'],
+          up: {
+            general: '真正的力量不是硬碰硬，而是温柔而不可动摇的定力。用耐心与韧性，你完全能驯服眼前的难题。',
+            love: '包容与温柔是最强的吸引力，用理解化解小摩擦，关系会更加牢固深厚。',
+            career: '面对棘手局面保持冷静从容，你的稳定气场能赢得所有人的信任。',
+            advice: '相信自己的韧性，温和地坚持原则，时间会站在你这边。'
+          },
+          rev: {
+            general: '最近有些透支了，短暂的脆弱并不丢人。先抱抱自己、恢复元气，你比想象中更有底气。',
+            love: '别因为缺乏安全感而过度试探，先安抚好自己的情绪小怪兽。',
+            career: '暂时不要给自己加码，把基础工作稳稳做好就已经很棒了。',
+            advice: '早点休息，补充能量，状态满格后一切难题都会变小。'
+          }
+        },
+        {
+          id: 9, roman: 'IX', nameCn: '隐者', nameEn: 'The Hermit', glyph: '♍',
+          file: 'Gemini_Tarot_IX_TheHermit.png',
+          upKeywords: ['独立思考', '内在明灯', '沉淀复盘'],
+          revKeywords: ['过度孤立', '钻牛角尖', '拒绝帮助'],
+          up: {
+            general: '暂时退离喧嚣，提着心中的星灯独自走一段路，你会看清平时被忽略的本质，收获清醒顿悟。',
+            love: '需要一点个人空间来梳理心意，成熟的感情允许彼此保留独立的精神花园。',
+            career: '适合静心钻研、复盘总结或打磨个人核心竞争力，厚积薄发。',
+            advice: '不必急着合群，安静思考时你往往最接近正确答案。'
+          },
+          rev: {
+            general: '独处太久容易在原地打转、越想越偏。推开窗透透气，别把所有事都一个人扛。',
+            love: '冷战或逃避解决不了问题，主动发一句轻松的问候就能破冰。',
+            career: '遇到瓶颈不妨向同事或朋友求助，旁观者一句话可能让你豁然开朗。',
+            advice: '找个信任的人聊十分钟，把心里的结轻轻打开。'
+          }
+        },
+        {
+          id: 10, roman: 'X', nameCn: '命运之轮', nameEn: 'Wheel of Fortune', glyph: '☸',
+          file: 'Gemini_Tarot_X_WheelOfFortune.png',
+          upKeywords: ['好运转折', '顺势而为', '奇妙契机'],
+          revKeywords: ['暂时阻滞', '抗拒变化', '耐心等待'],
+          up: {
+            general: '命运的齿轮开始向有利的方向转动！意想不到的巧合、贵人或转机正在靠近，勇敢接住它！',
+            love: '充满宿命感的相遇或关系破冰转机，顺其自然往往会迎来甜蜜惊喜。',
+            career: '行业风口或新机会悄然降临，保持敏锐，果断抓住突然出现的橄榄枝。',
+            advice: '拥抱变化、顺势而为，好运偏爱做好准备又敢于行动的人。'
+          },
+          rev: {
+            general: '运势暂时处于盘整期，进展略慢。别硬撞南墙，稳住心态积蓄力量，轮盘很快会再次转向上方。',
+            love: '旧问题可能再次浮现，正好借此机会彻底沟通解决，别再敷衍带过。',
+            career: '外部节奏不受控制时，专注打磨自己能掌控的部分就是最好的应对。',
+            advice: '保持耐心，低谷只是下一次起飞前的助跑。'
+          }
+        },
+        {
+          id: 11, roman: 'XI', nameCn: '正义', nameEn: 'Justice', glyph: '♎',
+          file: 'Gemini_Tarot_XI_Justice.png',
+          upKeywords: ['公平公正', '因果清晰', '理性权衡'],
+          revKeywords: ['失衡偏颇', '优柔寡断', '信息偏差'],
+          up: {
+            general: '你过往的努力与诚意将得到公正回馈。抛开情绪滤镜，摆出事实与利弊，做出无愧于心的决定。',
+            love: '平等尊重的互动最迷人，付出与回应趋于平衡，适合坦诚约定相处规则。',
+            career: '签约、考核、评审运势佳，条理清晰、数据扎实的方案最容易脱颖而出。',
+            advice: '用客观清单代替情绪猜测，公正对待他人，也公正对待自己。'
+          },
+          rev: {
+            general: '内心天平有些倾斜，或忽略了关键细节。先冷静核实信息，既不委屈自己，也不苛责他人。',
+            love: '别总在心里默默记账，有不满及时温和沟通，才能避免委屈累积。',
+            career: '重要文件或承诺务必反复核对条款，避免因粗心留下隐患。',
+            advice: '退后一步，站在第三方视角重新审视整件事。'
+          }
+        },
+        {
+          id: 12, roman: 'XII', nameCn: '倒吊人', nameEn: 'The Hanged Man', glyph: '♆',
+          file: 'Gemini_Tarot_XII_TheHangedMan.png',
+          upKeywords: ['换位思考', '主动暂停', '沉淀顿悟'],
+          revKeywords: ['无谓消耗', '拖延停滞', '固执不放'],
+          up: {
+            general: '表面看似停滞，实则是珍贵的视角转换期。倒过来看世界，放下执念，灵感就在反转的一瞬间。',
+            love: '试着站在对方的角度感受一次，许多纠结已久的小疙瘩会瞬间释怀。',
+            career: '与其在死胡同里硬挤，不如换一条完全不同的思路，奇招往往诞生于暂停时刻。',
+            advice: '允许自己慢下来，换个角度看，眼前的阻碍其实是保护。'
+          },
+          rev: {
+            general: '在毫无回报的内耗里停留太久了。解开束缚自己的绳结，果断止损，拿回行动主动权。',
+            love: '单方面无底线的付出换不来真心，把爱先收回来一点给自己。',
+            career: '拖延只会放大焦虑，哪怕先做最简单的一小步，也能立刻打破僵局。',
+            advice: '果断放下已经不再适合你的执念，向前走吧。'
+          }
+        },
+        {
+          id: 13, roman: 'XIII', nameCn: '死神', nameEn: 'Death', glyph: '♏',
+          file: 'Gemini_Tarot_XIII_Death.png',
+          upKeywords: ['彻底蜕变', '辞旧迎新', '破茧成蝶'],
+          revKeywords: ['抗拒改变', '留恋过去', '转型缓慢'],
+          up: {
+            general: '这是一张深刻的“蜕变”牌！旧阶段自然落幕，正是为了给更辽阔的新生腾出空间，朝阳已在地平线升起。',
+            love: '告别旧的相处模式或不再合适的执念，关系将迎来深度升级或全新开始。',
+            career: '非常适合断舍离低效习惯、转型新赛道或彻底翻篇旧项目，迎来新生。',
+            advice: '温柔告别过去，腾出双手去拥抱即将到来的新篇章。'
+          },
+          rev: {
+            general: '明明知道该翻篇了，却因习惯而紧紧抓着不放。允许旧叶子落下，新芽才能茁壮成长。',
+            love: '别一直回头看过去的遗憾，把注意力拉回眼前值得珍惜的人与生活。',
+            career: '转型期略显缓慢很正常，每天替换一个小习惯，改变就会悄然发生。',
+            advice: '今天清理掉一件不再需要的物品或待办，给好运腾点地方。'
+          }
+        },
+        {
+          id: 14, roman: 'XIV', nameCn: '节制', nameEn: 'Temperance', glyph: '♐',
+          file: 'Gemini_Tarot_XIV_Temperance.png',
+          upKeywords: ['和谐平衡', '治愈融合', '循序渐进'],
+          revKeywords: ['失衡极端', '急于求成', '步调紊乱'],
+          up: {
+            general: '如清泉交融般舒适的能量。你正在找到生活与情绪的黄金平衡点，不急不躁，一切都在温和向好。',
+            love: '相处如微风般自在治愈，彼此磨合顺畅，细水长流的陪伴最动人。',
+            career: '跨界整合与团队协作非常顺手，稳扎稳打的节奏能带来最持久的成果。',
+            advice: '保持不急不躁的呼吸节奏，美好的事物正在慢慢酝酿。'
+          },
+          rev: {
+            general: '最近节奏有些失衡，容易在过度用力与彻底摆烂之间摇摆。把生活调回“刚刚好”的频道吧。',
+            love: '情绪起伏略大，说话前先停顿三秒，避免一时冲动说出气话。',
+            career: '别追求一夜爆红或一口吃成胖子，把进度条拉匀反而更快到达终点。',
+            advice: '喝杯温水、规律作息，先把身心节奏稳下来。'
+          }
+        },
+        {
+          id: 15, roman: 'XV', nameCn: '恶魔', nameEn: 'The Devil', glyph: '♑',
+          file: 'Gemini_Tarot_XV_TheDevil.png',
+          upKeywords: ['强烈欲望', '执念诱惑', '觉察束缚'],
+          revKeywords: ['挣脱枷锁', '清醒觉醒', '重获自由'],
+          up: {
+            general: '某种强烈的渴望、习惯或执念正在牵动着你。请看清：锁链其实很松，做欲望的主人而非奴隶。',
+            love: '吸引力极强但需警惕占有欲与情绪拉扯，保持清醒与独立才能爱得更久。',
+            career: '对名利或短期诱惑保持一份冷静，仔细看清背后隐藏的代价。',
+            advice: '觉察是什么在让你焦虑或上瘾，意识到它的那一刻你就已经自由了一半。'
+          },
+          rev: {
+            general: '太棒了！你正在看穿幻象、摆脱消耗你许久的内耗或坏习惯，迎接轻盈自由的新状态。',
+            love: '走出不健康的关系模式或单相思内耗，重新找回自信耀眼的自己。',
+            career: '成功避开坑点或跳出无效忙碌，思路前所未有地清晰。',
+            advice: '乘胜追击，彻底和消耗你的旧习惯说再见吧！'
+          }
+        },
+        {
+          id: 16, roman: 'XVI', nameCn: '高塔', nameEn: 'The Tower', glyph: '⚡',
+          file: 'Gemini_Tarot_XVI_TheTower.png',
+          upKeywords: ['瞬间觉醒', '打破假象', '重建根基'],
+          revKeywords: ['缓冲蜕变', '恐惧变动', '提前预警'],
+          up: {
+            general: '一道闪电劈开了本就不稳固的旧外壳。虽然突然，却帮你彻底清除隐患，让你在真实之上重建城堡。',
+            love: '压抑已久的真相浮出水面，短暂震荡后反而能看清彼此真心，不再自欺欺人。',
+            career: '突发变动往往藏着破局契机，迅速调整方案就能把危机转化为升级跳板。',
+            advice: '别怕旧壳碎裂，真正属于你的核心价值永远不会倒塌。'
+          },
+          rev: {
+            general: '变化其实已经悄悄发生，冲击力比想象中温和得多。主动做些小调整，就能平稳过渡。',
+            love: '及时化解潜在矛盾，避免小分歧演变成大争吵，沟通越早越轻松。',
+            career: '提前做好备选方案，就能从容应对接下来的小风波。',
+            advice: '主动拥抱小改变，就能避开被动的大震荡。'
+          }
+        },
+        {
+          id: 17, roman: 'XVII', nameCn: '星星', nameEn: 'The Star', glyph: '✦',
+          file: 'Gemini_Tarot_XVII_TheStar.png',
+          upKeywords: ['希望之光', '灵魂治愈', '心想事成'],
+          revKeywords: ['信心受挫', '暂时迷茫', '需要疗愈'],
+          up: {
+            general: '最温柔闪耀的希望之牌！风雨过后，澄澈星光正照亮你的前路，你的真诚愿望正被宇宙听见。',
+            love: '清澈治愈的情感能量，彼此带来正向鼓励，单身者正散发着让人心动的星光魅力。',
+            career: '灵感如泉涌，长期愿景越来越清晰，坚持你热爱的方向终会闪闪发光。',
+            advice: '保持清澈的信念，抬头看看星空，你正走在被祝福的路上。'
+          },
+          rev: {
+            general: '不是星光消失了，只是你低头太久被乌云挡住了视线。抬起头，微弱星火也能带你走出迷雾。',
+            love: '别因为过往的小伤痕就怀疑自己值得被爱，先温柔疗愈自己的心。',
+            career: '暂时没看到立刻的回报也别灰心，你种下的种子正在地下悄悄扎根。',
+            advice: '写下三件最近让你感到微小幸福的事，重新点亮心里的光。'
+          }
+        },
+        {
+          id: 18, roman: 'XVIII', nameCn: '月亮', nameEn: 'The Moon', glyph: '☽',
+          file: 'Gemini_Tarot_XVIII_TheMoon.png',
+          upKeywords: ['潜意识梦境', '迷雾探索', '情绪敏感'],
+          revKeywords: ['迷雾散去', '真相大白', '思路清晰'],
+          up: {
+            general: '薄雾让眼前的景象显得扑朔迷离，容易放大担忧。在迷雾里走慢一点，分清“事实”与“脑补”。',
+            love: '情绪敏感多思，别因为对方一条晚回的消息就独自上演悲情大戏。',
+            career: '局势尚不明朗，适合先收集信息、静观变化，暂缓重大拍板。',
+            advice: '把担忧写到纸上，你会发现大半恐惧其实只存在于想象中。'
+          },
+          rev: {
+            general: '笼罩心头的迷雾正在消散！困扰你的误会或不安即将水落石出，安心迎接清晨微光吧。',
+            love: '误会解开、心结松动，彼此重新建立起踏实的信任感。',
+            career: '隐藏的变量变得清晰，终于可以放心地推进下一步计划。',
+            advice: '告别胡思乱想，相信已经浮现出来的明朗事实。'
+          }
+        },
+        {
+          id: 19, roman: 'XIX', nameCn: '太阳', nameEn: 'The Sun', glyph: '☀',
+          file: 'Gemini_Tarot_XIX_TheSun.png',
+          upKeywords: ['耀眼成功', '纯粹喜悦', '活力满满'],
+          revKeywords: ['短暂阴云', '光芒内敛', '延迟喜讯'],
+          up: {
+            general: '最灿烂的阳光洒满大地！成功、喜悦与好消息正奔你而来，尽情绽放笑容，世界正为你鼓掌。',
+            love: '明朗热烈的幸福感！坦诚、欢笑与满满的安全感让这段关系闪闪发光。',
+            career: '成果获得高度认可，升职、获奖或项目大获成功的信号非常强烈！',
+            advice: '大胆自信地展现自己，把这份阳光快乐也分享给身边的人吧！'
+          },
+          rev: {
+            general: '好运依然在，只是被一小片云暂时遮住。别对自己要求太苛刻，先为已有的进步鼓掌。',
+            love: '小别扭很快就会烟消云散，主动给个微笑就能让阳光重新照进来。',
+            career: '好消息稍微晚到一步，保持乐观耐心，成果不会缺席。',
+            advice: '晒晒太阳、听首轻快的歌，好心情就是最强的吸运磁场。'
+          }
+        },
+        {
+          id: 20, roman: 'XX', nameCn: '审判', nameEn: 'Judgement', glyph: '♇',
+          file: 'Gemini_Tarot_XX_Judgement.png',
+          upKeywords: ['觉醒召唤', '重要回音', '人生进阶'],
+          revKeywords: ['自我苛责', '犹豫不前', '沉溺悔恨'],
+          up: {
+            general: '命运的号角响起！过去埋下的种子迎来关键回音，放下旧遗憾，回应内心真正的热爱勇敢跃升。',
+            love: '关系迎来重要转折或重新确认心意，真诚面对过去就能携手步入新阶段。',
+            career: '过往积累迎来质变，适合接受新挑战、复盘升级或把握关键晋升窗口。',
+            advice: '听见内心的召唤就别再退缩，这一次你已经准备好了。'
+          },
+          rev: {
+            general: '停止无休止的自我审判！原谅过去的小失误，轻装上阵才能听见未来的呼唤。',
+            love: '别总翻旧账或害怕重蹈覆辙，允许自己和对方都有成长的空间。',
+            career: '因为害怕评价而不敢提交作品？先勇敢交卷，迭代永远比完美更重要。',
+            advice: '对自己说一句“我已经尽力了，接下来会更好”。'
+          }
+        },
+        {
+          id: 21, roman: 'XXI', nameCn: '世界', nameEn: 'The World', glyph: '❂',
+          file: 'Gemini_Tarot_XXI_TheWorld.png',
+          upKeywords: ['圆满达成', '完美收官', '新旅程开启'],
+          revKeywords: ['差临门一脚', '收尾拖延', '寻找完整'],
+          up: {
+            general: '大阿卡纳的终极圆满！你历经成长拼齐了最后一块拼图，尽情庆祝你的里程碑，开启下一段星辰大海吧。',
+            love: '和谐圆满、心意契合的美好状态，彼此成为对方最安心的归属与支撑。',
+            career: '阶段性大项目圆满收官，收获丰厚回报与更广阔的国际或跨界视野。',
+            advice: '好好庆祝此刻的成就，然后带着满满底气迎接更高的舞台！'
+          },
+          rev: {
+            general: '距离圆满只差临门一脚！别在终点线前松懈，把遗留的小尾巴认真收尾，圆满就在眼前。',
+            love: '离更进一步只差一次坦诚的表态或仪式感，别留着遗憾悬在空中。',
+            career: '检查最后 10% 的细节与收尾工作，善始善终才能赢得满堂彩。',
+            advice: '列清剩下的最后两件小事，今天就把它们漂亮画上句号！'
+          }
+        }
+      ];
+
+      const SPREADS = {
+        single: {
+          name: '单牌 · 星光指引',
+          count: 1,
+          positions: [
+            { title: '当下启示', desc: '此刻宇宙最想传递给你的核心能量与星光指引' }
+          ]
+        },
+        triangle: {
+          name: '圣三角 · 时间流',
+          count: 3,
+          positions: [
+            { title: '过去 · 溯源', desc: '影响当前局面的过往根源与积累' },
+            { title: '现在 · 核心', desc: '你当下所处的状态与核心课题' },
+            { title: '未来 · 走向', desc: '顺应当前能量自然展开的潜在趋势' }
+          ]
+        },
+        gemini: {
+          name: '双子星 · 抉择阵',
+          count: 3,
+          positions: [
+            { title: '现状 · 本心', desc: '你此刻面对抉择时的真实处境与内心状态' },
+            { title: '路线A · 星光', desc: '选择第一个方向可能带来的体验与发展' },
+            { title: '路线B · 月影', desc: '选择第二个方向可能带来的体验与发展' }
+          ]
+        }
+      };
+
+      /* ==================== 3. 应用状态 ==================== */
+      const state = {
+        cdnMode: 'jsdelivr', // 默认 jsDelivr，可一键切换 GitHub 原链
+        spreadKey: 'single',
+        question: '',
+        shuffledDeck: [],
+        pickedCards: [],
+        pickedIndices: new Set(),
+        shuffleTimer: null
+      };
+
+      /* ==================== 4. 图源 URL 与双 CDN 自动降级引擎 ==================== */
+      function getAssetUrls(filename) {
+        const primaryKey = state.cdnMode;
+        const altKey = primaryKey === 'jsdelivr' ? 'raw' : 'jsdelivr';
+        return {
+          primary: CDN_SOURCES[primaryKey].base + filename,
+          alt: CDN_SOURCES[altKey].base + filename
+        };
+      }
+
+      function createFallbackBackSVG() {
+        return `
+          <div class="svg-fallback-inner w-full h-full flex items-center justify-center p-2"
+               style="background: radial-gradient(circle at 50% 35%, #2b205c 0%, #151233 65%, #0c0a21 100%);">
+            <svg viewBox="0 0 135 240" class="w-full h-full" fill="none" aria-hidden="true">
+              <rect x="6" y="6" width="123" height="228" rx="10" stroke="#f5d380" stroke-opacity="0.68" stroke-width="1.2"/>
+              <rect x="13" y="13" width="109" height="214" rx="7" stroke="#f8a8d0" stroke-opacity="0.4" stroke-width="0.9" stroke-dasharray="3 3"/>
+              <circle cx="67.5" cy="120" r="34" stroke="#f5d380" stroke-opacity="0.6" stroke-width="1.2"/>
+              <path d="M51 116L54 102L62.5 109.5C65.5 108.8 69.5 108.8 72.5 109.5L81 102L84 116C86.5 119.5 87.3 124 86.2 128.5C84.5 135.5 77.5 140 67.5 140C57.5 140 50.5 135.5 48.8 128.5C47.7 124 48.5 119.5 51 116Z" fill="#171236" stroke="#f5d380" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M67.5 116L69.5 121L74.5 123L69.5 125L67.5 130L65.5 125L60.5 123L65.5 121L67.5 116Z" fill="#f8a8d0"/>
+            </svg>
+          </div>
+        `;
+      }
+
+      function createFallbackCardSVG(card) {
+        return `
+          <div class="svg-fallback-inner w-full h-full flex flex-col items-center justify-between p-2.5 text-center"
+               style="background: radial-gradient(circle at 50% 35%, #2a205c 0%, #141130 70%, #0b0a1f 100%);">
+            <div class="w-full h-full rounded-lg border border-[#f5d380]/70 flex flex-col items-center justify-between py-3 px-2">
+              <span class="font-serif-title text-xs sm:text-sm font-bold text-[#f5d380] tracking-widest">${card.roman}</span>
+              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-[#f8a8d0]/55 bg-[#f5d380]/10 flex items-center justify-center">
+                <span class="text-2xl text-[#f5d380]">${card.glyph}</span>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <span class="text-xs sm:text-sm font-bold text-white tracking-wider">${card.nameCn}</span>
+                <span class="font-serif-title text-[9px] text-[#f8a8d0] uppercase tracking-widest">${card.nameEn}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function createBackImgHTML(lazy = true) {
+        const urls = getAssetUrls(CARD_BACK_FILE);
+        return `
+          <div class="card-frame-9-16 w-full">
+            <img
+              src="${urls.primary}"
+              data-filename="${CARD_BACK_FILE}"
+              data-is-back="1"
+              data-attempt="0"
+              alt="星猫塔罗卡背"
+              referrerpolicy="no-referrer"
+              ${lazy ? 'loading="lazy"' : ''}
+            />
+          </div>
+        `;
+      }
+
+      function createFaceImgHTML(card, isReversed = false, lazy = false) {
+        const urls = getAssetUrls(card.file);
+        return `
+          <div class="card-artwork-wrap ${isReversed ? 'reversed' : ''}">
+            <img
+              src="${urls.primary}"
+              data-filename="${card.file}"
+              data-card-id="${card.id}"
+              data-attempt="0"
+              alt="${card.roman} ${card.nameCn} ${card.nameEn}"
+              referrerpolicy="no-referrer"
+              ${lazy ? 'loading="lazy"' : ''}
+            />
+          </div>
+        `;
+      }
+
+      /* 绑定三层容错：主 CDN -> 备用 CDN -> 内联 SVG */
+      function attachImgFallback(root) {
+        const imgs = root.querySelectorAll('img[data-filename]');
+        imgs.forEach(img => {
+          if (img.dataset.bound === '1') return;
+          img.dataset.bound = '1';
+          img.addEventListener('error', () => {
+            const attempt = Number(img.dataset.attempt || '0');
+            const filename = img.dataset.filename;
+            if (attempt === 0) {
+              img.dataset.attempt = '1';
+              const urls = getAssetUrls(filename);
+              img.src = urls.alt;
+            } else {
+              const parent = img.parentElement;
+              if (!parent) return;
+              if (img.dataset.isBack === '1') {
+                parent.innerHTML = createFallbackBackSVG();
+              } else {
+                const card = MAJOR_ARCANA.find(c => c.id === Number(img.dataset.cardId));
+                parent.innerHTML = card ? createFallbackCardSVG(card) : createFallbackBackSVG();
+              }
+            }
+          });
+        });
+      }
+
+      /* 切换 CDN 时刷新当前页面中所有图片地址 */
+      function refreshAllImagesForCdn() {
+        document.querySelectorAll('img[data-filename]').forEach(img => {
+          const urls = getAssetUrls(img.dataset.filename);
+          img.dataset.attempt = '0';
+          img.src = urls.primary;
+        });
+      }
+
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      /* ==================== 5. DOM 获取 ==================== */
+      const stageSetup = document.getElementById('stageSetup');
+      const stagePick = document.getElementById('stagePick');
+      const stageReveal = document.getElementById('stageReveal');
+
+      const questionInput = document.getElementById('questionInput');
+      const quickChips = document.getElementById('quickChips');
+      const spreadOptions = document.getElementById('spreadOptions');
+      const btnStartShuffle = document.getElementById('btnStartShuffle');
+
+      const pickStatusText = document.getElementById('pickStatusText');
+      const btnReshuffle = document.getElementById('btnReshuffle');
+      const btnBackSetup = document.getElementById('btnBackSetup');
+      const shuffleAnimArea = document.getElementById('shuffleAnimArea');
+      const deckArea = document.getElementById('deckArea');
+      const deckGrid = document.getElementById('deckGrid');
+      const btnQuickDraw = document.getElementById('btnQuickDraw');
+      const pickSlotsArea = document.getElementById('pickSlotsArea');
+
+      const revealSpreadTitle = document.getElementById('revealSpreadTitle');
+      const revealQuestionDisplay = document.getElementById('revealQuestionDisplay');
+      const btnFlipAll = document.getElementById('btnFlipAll');
+      const btnResetReading = document.getElementById('btnResetReading');
+      const btnResetBottom = document.getElementById('btnResetBottom');
+      const flipHintText = document.getElementById('flipHintText');
+      const revealSlots = document.getElementById('revealSlots');
+      const readingSection = document.getElementById('readingSection');
+      const readingDetails = document.getElementById('readingDetails');
+      const overallSummaryText = document.getElementById('overallSummaryText');
+
+      const btnOpenGallery = document.getElementById('btnOpenGallery');
+      const btnCloseGallery = document.getElementById('btnCloseGallery');
+      const galleryModal = document.getElementById('galleryModal');
+      const galleryGrid = document.getElementById('galleryGrid');
+
+      const btnToggleCdn = document.getElementById('btnToggleCdn');
+      const cdnLabel = document.getElementById('cdnLabel');
+
+      const lightboxModal = document.getElementById('lightboxModal');
+      const lightboxTitle = document.getElementById('lightboxTitle');
+      const lightboxBody = document.getElementById('lightboxBody');
+      const btnCloseLightbox = document.getElementById('btnCloseLightbox');
+
+      /* 初始化洗牌动画三张卡背 */
+      function initShuffleLayers() {
+        ['shuffleLayer1', 'shuffleLayer2', 'shuffleLayer3'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.innerHTML = createBackImgHTML(false);
+            attachImgFallback(el);
+          }
+        });
+      }
+      initShuffleLayers();
+
+      /* CDN 切换按钮 */
+      btnToggleCdn.addEventListener('click', () => {
+        state.cdnMode = state.cdnMode === 'jsdelivr' ? 'raw' : 'jsdelivr';
+        cdnLabel.textContent = CDN_SOURCES[state.cdnMode].label;
+        refreshAllImagesForCdn();
+      });
+
+      /* ==================== 6. 阶段 1：提问、快捷标签与牌阵选择 ==================== */
+      quickChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.quick-chip');
+        if (!chip) return;
+        questionInput.value = chip.dataset.q || '';
+        questionInput.focus();
+      });
+
+      spreadOptions.addEventListener('click', (e) => {
+        const btn = e.target.closest('.spread-btn');
+        if (!btn) return;
+        spreadOptions.querySelectorAll('.spread-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.spreadKey = btn.dataset.spread;
+      });
+
+      function startShuffleFlow() {
+        clearTimeout(state.shuffleTimer);
+        state.question = questionInput.value.trim();
+        state.shuffledDeck = shuffleArray(MAJOR_ARCANA);
+        state.pickedCards = [];
+        state.pickedIndices = new Set();
+
+        stageSetup.classList.add('hidden');
+        stageReveal.classList.add('hidden');
+        stageReveal.classList.remove('flex');
+        stagePick.classList.remove('hidden');
+        stagePick.classList.add('flex');
+
+        shuffleAnimArea.classList.remove('hidden');
+        deckArea.classList.add('hidden');
+        deckArea.classList.remove('flex');
+        pickSlotsArea.innerHTML = '';
+        pickStatusText.textContent = '正在为你洗牌，请静心冥想你的问题…';
+
+        state.shuffleTimer = setTimeout(() => {
+          shuffleAnimArea.classList.add('hidden');
+          deckArea.classList.remove('hidden');
+          deckArea.classList.add('flex');
+          renderDeckGrid();
+          renderPickSlots();
+          updatePickStatus();
+        }, 1000);
+      }
+
+      btnStartShuffle.addEventListener('click', startShuffleFlow);
+      btnReshuffle.addEventListener('click', startShuffleFlow);
+
+      /* ==================== 7. 阶段 2：交互抽牌 ==================== */
+      function renderDeckGrid() {
+        deckGrid.innerHTML = state.shuffledDeck.map((_, idx) => `
+          <button type="button" class="deck-card-btn" data-deck-idx="${idx}" aria-label="抽取第${idx + 1}张牌">
+            ${createBackImgHTML(true)}
+          </button>
+        `).join('');
+        attachImgFallback(deckGrid);
+      }
+
+      function updatePickStatus() {
+        const spread = SPREADS[state.spreadKey];
+        const picked = state.pickedCards.length;
+        const total = spread.count;
+        if (picked < total) {
+          const nextPos = spread.positions[picked].title;
+          pickStatusText.innerHTML = `请凭直觉选取 <strong class="text-[#f5d380]">${total}</strong> 张牌（已选 <strong class="text-[#7ee8fa]">${picked}/${total}</strong> · 下一位：<span class="text-[#f8a8d0]">${nextPos}</span>）`;
+        } else {
+          pickStatusText.textContent = '抽牌完成！正在进入 3D 星光翻牌仪式…';
+        }
+      }
+
+      function renderPickSlots() {
+        const spread = SPREADS[state.spreadKey];
+        pickSlotsArea.innerHTML = spread.positions.map((pos, idx) => {
+          const picked = state.pickedCards[idx];
+          if (picked) {
+            return `
+              <div class="flex flex-col items-center gap-2">
+                <div style="width: 76px;" class="animate-fade-up">${createBackImgHTML(false)}</div>
+                <span class="text-xs font-medium text-[#f5d380]">${pos.title}</span>
+              </div>
+            `;
+          }
+          const isNext = idx === state.pickedCards.length;
+          return `
+            <div class="flex flex-col items-center gap-2">
+              <div class="slot-placeholder ${isNext ? 'next-target' : ''}">
+                <span class="text-lg text-[#f5d380]/70">✦</span>
+                <span class="text-[11px] text-indigo-200/75">${isNext ? '待抽取' : '空位'}</span>
+              </div>
+              <span class="text-xs text-indigo-200/75">${pos.title}</span>
+            </div>
+          `;
+        }).join('');
+        attachImgFallback(pickSlotsArea);
+      }
+
+      function pickCardAtIndex(idx) {
+        const spread = SPREADS[state.spreadKey];
+        if (state.pickedCards.length >= spread.count || state.pickedIndices.has(idx)) return;
+
+        state.pickedIndices.add(idx);
+        const btn = deckGrid.querySelector(`[data-deck-idx="${idx}"]`);
+        if (btn) {
+          btn.classList.add('picked');
+          btn.disabled = true;
+        }
+
+        const card = state.shuffledDeck[idx];
+        const isReversed = Math.random() < 0.35;
+        state.pickedCards.push({ card, isReversed, flipped: false });
+
+        renderPickSlots();
+        updatePickStatus();
+
+        if (state.pickedCards.length === spread.count) {
+          setTimeout(enterRevealStage, 400);
+        }
+      }
+
+      deckGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.deck-card-btn');
+        if (!btn || btn.disabled) return;
+        pickCardAtIndex(Number(btn.dataset.deckIdx));
+      });
+
+      btnQuickDraw.addEventListener('click', () => {
+        const spread = SPREADS[state.spreadKey];
+        while (state.pickedCards.length < spread.count) {
+          const available = [];
+          for (let i = 0; i < state.shuffledDeck.length; i++) {
+            if (!state.pickedIndices.has(i)) available.push(i);
+          }
+          const randomIdx = available[Math.floor(Math.random() * available.length)];
+          pickCardAtIndex(randomIdx);
+        }
+      });
+
+      /* ==================== 8. 阶段 3 & 4：3D 翻牌、星光特效与完整解读 ==================== */
+      function spawnSparkles(container) {
+        const symbols = ['✦', '✧', '★', '✦'];
+        const colors = ['#f5d380', '#f8a8d0', '#7ee8fa', '#ffffff'];
+        for (let i = 0; i < 10; i++) {
+          const sp = document.createElement('span');
+          sp.className = 'sparkle-particle';
+          sp.textContent = symbols[i % symbols.length];
+          sp.style.color = colors[i % colors.length];
+          const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.4;
+          const dist = 55 + Math.random() * 55;
+          sp.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+          sp.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+          container.appendChild(sp);
+          setTimeout(() => sp.remove(), 750);
+        }
+      }
+
+      function enterRevealStage() {
+        const spread = SPREADS[state.spreadKey];
+        stagePick.classList.add('hidden');
+        stagePick.classList.remove('flex');
+        stageReveal.classList.remove('hidden');
+        stageReveal.classList.add('flex');
+
+        revealSpreadTitle.textContent = `✦ ${spread.name}`;
+        revealQuestionDisplay.textContent = state.question
+          ? `你的问题：「${state.question}」`
+          : '今日星光指引 · 倾听当下的宇宙讯号';
+
+        btnFlipAll.classList.remove('hidden');
+        flipHintText.textContent = '点击下方牌面逐一揭晓星光启示 · 点击已翻开卡牌可放大欣赏';
+        readingSection.classList.add('hidden');
+        readingSection.classList.remove('flex');
+        readingDetails.innerHTML = '';
+
+        renderRevealSlots();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function renderRevealSlots() {
+        const spread = SPREADS[state.spreadKey];
+        revealSlots.innerHTML = state.pickedCards.map((item, idx) => {
+          const pos = spread.positions[idx];
+          return `
+            <div class="reveal-card-slot flex flex-col items-center gap-2.5">
+              <button type="button" class="tarot-flip-btn ${item.flipped ? 'flipped' : ''}" data-slot-idx="${idx}" aria-label="翻开${pos.title}">
+                <div class="tarot-card-inner">
+                  <div class="tarot-face">${createBackImgHTML(false)}</div>
+                  <div class="tarot-face tarot-face-front">
+                    ${createFaceImgHTML(item.card, item.isReversed, false)}
+                  </div>
+                </div>
+              </button>
+              <div class="text-center" id="revealLabel-${idx}">
+                <div class="text-xs sm:text-sm font-bold text-[#f5d380]">${pos.title}</div>
+                <div class="text-[11px] text-indigo-200/75 mt-0.5">点击翻开</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        attachImgFallback(revealSlots);
+      }
+
+      function flipCard(idx) {
+        const item = state.pickedCards[idx];
+        if (!item || item.flipped) return;
+        item.flipped = true;
+
+        const btn = revealSlots.querySelector(`[data-slot-idx="${idx}"]`);
+        if (btn) {
+          btn.classList.add('flipped');
+          spawnSparkles(btn);
+        }
+
+        const spread = SPREADS[state.spreadKey];
+        const label = document.getElementById(`revealLabel-${idx}`);
+        if (label) {
+          label.innerHTML = `
+            <div class="text-xs sm:text-sm font-bold text-[#f5d380]">${spread.positions[idx].title}</div>
+            <div class="text-[11px] mt-0.5 font-semibold ${item.isReversed ? 'text-[#f8a8d0]' : 'text-emerald-300'}">
+              ${item.card.roman} · ${item.card.nameCn}（${item.isReversed ? '逆位' : '正位'}）
+            </div>
+            <div class="text-[10px] text-indigo-300/65 mt-0.5">点击卡牌放大</div>
+          `;
+        }
+
+        if (state.pickedCards.every(c => c.flipped)) {
+          btnFlipAll.classList.add('hidden');
+          flipHintText.textContent = '✦ 全部星光牌面已揭晓 · 点击卡牌可放大欣赏，向下阅读完整解读 ✦';
+          renderReadingReport();
+        }
+      }
+
+      revealSlots.addEventListener('click', (e) => {
+        const btn = e.target.closest('.tarot-flip-btn');
+        if (!btn) return;
+        const idx = Number(btn.dataset.slotIdx);
+        const item = state.pickedCards[idx];
+        if (!item) return;
+        if (!item.flipped) {
+          flipCard(idx);
+        } else {
+          openLightboxForCard(item.card, item.isReversed);
+        }
+      });
+
+      btnFlipAll.addEventListener('click', () => {
+        state.pickedCards.forEach((item, idx) => {
+          if (!item.flipped) {
+            setTimeout(() => flipCard(idx), idx * 170);
+          }
+        });
+      });
+
+      function renderReadingReport() {
+        const spread = SPREADS[state.spreadKey];
+        readingDetails.innerHTML = state.pickedCards.map((item, idx) => {
+          const pos = spread.positions[idx];
+          const c = item.card;
+          const keywords = item.isReversed ? c.revKeywords : c.upKeywords;
+          const meaning = item.isReversed ? c.rev : c.up;
+
+          return `
+            <article class="glass-panel rounded-3xl p-5 flex flex-col sm:flex-row gap-5">
+              <div class="flex sm:flex-col items-center gap-4 sm:gap-2.5 shrink-0 sm:w-32">
+                <button type="button" class="report-card-zoom w-24 sm:w-28 card-frame-9-16 shrink-0 p-0" data-card-id="${c.id}" data-reversed="${item.isReversed ? '1' : '0'}" aria-label="放大查看${c.nameCn}">
+                  ${createFaceImgHTML(c, item.isReversed, false)}
+                </button>
+                <div class="flex flex-col sm:items-center text-left sm:text-center gap-0.5">
+                  <span class="text-xs font-semibold text-[#f5d380]">${pos.title}</span>
+                  <h3 class="text-base sm:text-lg font-bold text-white">${c.roman} · ${c.nameCn}</h3>
+                  <span class="font-serif-title text-[10px] text-indigo-300/80">${c.nameEn}</span>
+                  <span class="inline-flex w-fit mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${item.isReversed ? 'bg-[#f8a8d0]/20 text-[#f8a8d0] border border-[#f8a8d0]/40' : 'bg-emerald-400/15 text-emerald-300 border border-emerald-400/35'}">
+                    ${item.isReversed ? '逆位 Reversed' : '正位 Upright'}
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex-1 flex flex-col gap-3">
+                <div class="text-xs text-indigo-300/75 border-b border-indigo-300/15 pb-2">牌位含义：${pos.desc}</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${keywords.map(k => `<span class="px-2.5 py-1 rounded-full text-xs bg-indigo-500/20 border border-indigo-300/25 text-indigo-100">✦ ${k}</span>`).join('')}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm">
+                  <div class="rounded-2xl bg-[#0e0c26]/70 border border-indigo-300/15 p-3">
+                    <div class="text-[#f5d380] font-semibold mb-1">✦ 综合指引</div>
+                    <p class="text-indigo-100/90 leading-relaxed">${meaning.general}</p>
+                  </div>
+                  <div class="rounded-2xl bg-[#0e0c26]/70 border border-indigo-300/15 p-3">
+                    <div class="text-[#f8a8d0] font-semibold mb-1">♡ 情感与人际</div>
+                    <p class="text-indigo-100/90 leading-relaxed">${meaning.love}</p>
+                  </div>
+                  <div class="rounded-2xl bg-[#0e0c26]/70 border border-indigo-300/15 p-3">
+                    <div class="text-[#7ee8fa] font-semibold mb-1">✧ 事业与灵感</div>
+                    <p class="text-indigo-100/90 leading-relaxed">${meaning.career}</p>
+                  </div>
+                  <div class="rounded-2xl bg-[#0e0c26]/70 border border-indigo-300/15 p-3">
+                    <div class="text-emerald-300 font-semibold mb-1">🐾 行动建议</div>
+                    <p class="text-indigo-100/90 leading-relaxed">${meaning.advice}</p>
+                  </div>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+        attachImgFallback(readingDetails);
+
+        /* 知鱼的星猫寄语 */
+        const qText = state.question ? `关于你心里默念的「${state.question}」，` : '关于你今天的星光问卜，';
+        const names = state.pickedCards.map(p => `「${p.card.nameCn}（${p.isReversed ? '逆位' : '正位'}）」`).join('、');
+        const upCount = state.pickedCards.filter(p => !p.isReversed).length;
+
+        let catMsg = '';
+        if (state.spreadKey === 'single') {
+          const p = state.pickedCards[0];
+          catMsg = p.isReversed
+            ? `本喵帮你仔细瞧过啦，这张${names}其实是在轻轻敲你的小脑袋，提醒你放慢节奏、理顺思绪再出发！别皱眉啦，逆位从来不是坏运气，只是宇宙在帮你避坑呢喵～`
+            : `哇哦！一抽就是正位的${names}，本喵的耳朵都要开心得竖起来啦！顺着这股亮晶晶的星光大胆往前走吧，好运正在前面冲你招手呢喵！`;
+        } else if (state.spreadKey === 'triangle') {
+          catMsg = `沿着过去、现在到未来的时间流，${names}连成了一条很有故事感的星轨。${upCount >= 2 ? '正位星光占了上风，说明整体大势正稳稳朝好的方向推进，' : '逆位提醒稍微多一点，说明当下更适合先向内沉淀、稳扎稳打，'}记住哦，塔罗只是照亮夜路的星灯，真正握着舵盘的主角永远是你自己喵！`;
+        } else {
+          catMsg = `站在双子星的岔路口，星盘为你亮起了${names}。对比一下路线 A 的星光与路线 B 的月影——哪一条让你读完之后心跳轻快、眼神发亮，就别犹豫啦！不管你最后选哪一边，本喵都会在星空下给你偷偷加油的喵！`;
+        }
+
+        overallSummaryText.textContent = qText + catMsg;
+        readingSection.classList.remove('hidden');
+        readingSection.classList.add('flex');
+      }
+
+      /* 报告里的小卡也可点击放大 */
+      readingDetails.addEventListener('click', (e) => {
+        const btn = e.target.closest('.report-card-zoom');
+        if (!btn) return;
+        const card = MAJOR_ARCANA.find(c => c.id === Number(btn.dataset.cardId));
+        if (card) openLightboxForCard(card, btn.dataset.reversed === '1');
+      });
+
+      /* ==================== 9. 重置返回 ==================== */
+      function resetToSetup() {
+        clearTimeout(state.shuffleTimer);
+        stagePick.classList.add('hidden');
+        stagePick.classList.remove('flex');
+        stageReveal.classList.add('hidden');
+        stageReveal.classList.remove('flex');
+        stageSetup.classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      btnBackSetup.addEventListener('click', resetToSetup);
+      btnResetReading.addEventListener('click', resetToSetup);
+      btnResetBottom.addEventListener('click', resetToSetup);
+
+      /* ==================== 10. 22张卡面图鉴弹窗 ==================== */
+      let galleryLoaded = false;
+
+      function openGallery() {
+        if (!galleryLoaded) {
+          const backTile = `
+            <button type="button" class="gallery-tile glass-panel rounded-2xl p-2.5 flex flex-col gap-2 border border-[#f5d380]/35 hover:border-[#f8a8d0] transition-all text-left" data-gallery-back="1">
+              ${createBackImgHTML(true)}
+              <div class="text-center w-full">
+                <div class="text-xs sm:text-sm font-bold text-[#f5d380]">专属星猫卡背</div>
+                <div class="font-serif-title text-[10px] text-[#7ee8fa]">GEMINI BACK</div>
+              </div>
+            </button>
+          `;
+
+          const cardTiles = MAJOR_ARCANA.map(c => `
+            <button type="button" class="gallery-tile glass-panel rounded-2xl p-2.5 flex flex-col gap-2 border border-indigo-300/20 hover:border-[#f5d380] transition-all text-left" data-gallery-card="${c.id}">
+              <div class="card-frame-9-16 w-full">
+                ${createFaceImgHTML(c, false, true)}
+              </div>
+              <div class="text-center w-full">
+                <div class="text-xs sm:text-sm font-bold text-white">${c.roman} · ${c.nameCn}</div>
+                <div class="font-serif-title text-[10px] text-[#f8a8d0]">${c.nameEn}</div>
+              </div>
+            </button>
+          `).join('');
+
+          galleryGrid.innerHTML = backTile + cardTiles;
+          attachImgFallback(galleryGrid);
+          galleryLoaded = true;
+        }
+        galleryModal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeGallery() {
+        galleryModal.classList.remove('is-open');
+        if (!lightboxModal.classList.contains('is-open')) {
+          document.body.style.overflow = '';
+        }
+      }
+
+      btnOpenGallery.addEventListener('click', openGallery);
+      btnCloseGallery.addEventListener('click', closeGallery);
+      galleryModal.addEventListener('click', (e) => {
+        if (e.target === galleryModal) closeGallery();
+      });
+
+      galleryGrid.addEventListener('click', (e) => {
+        const tile = e.target.closest('.gallery-tile');
+        if (!tile) return;
+        if (tile.dataset.galleryBack === '1') {
+          openLightboxForBack();
+        } else {
+          const card = MAJOR_ARCANA.find(c => c.id === Number(tile.dataset.galleryCard));
+          if (card) openLightboxForCard(card, null);
+        }
+      });
+
+      /* ==================== 11. Lightbox 单卡放大视图 ==================== */
+      function openLightboxForBack() {
+        lightboxTitle.textContent = '✦ 专属星猫卡背 · Gemini Back';
+        lightboxBody.innerHTML = `
+          <div class="w-48 sm:w-56 shrink-0">${createBackImgHTML(false)}</div>
+          <div class="flex-1 flex flex-col gap-3 text-sm text-indigo-100/90 leading-relaxed">
+            <div class="text-xs text-[#7ee8fa] font-semibold">规格：270 × 480（9:16 比例）</div>
+            <p>来自你的专属仓库 <code class="text-[#f5d380]">Gemini_Tarot/back.jpeg</code>。每一次洗牌与抽牌，星光卡背都在默默守护着即将揭晓的命运讯号。</p>
+          </div>
+        `;
+        attachImgFallback(lightboxBody);
+        lightboxModal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function openLightboxForCard(card, isReversed) {
+        const orientText = isReversed === null ? '正/逆位图鉴' : (isReversed ? '逆位 Reversed' : '正位 Upright');
+        lightboxTitle.textContent = `${card.roman} · ${card.nameCn}（${card.nameEn}）`;
+
+        const detailHTML = isReversed === null
+          ? `
+            <div class="rounded-2xl bg-[#0e0c26]/75 border border-emerald-400/25 p-3.5">
+              <div class="text-xs font-bold text-emerald-300 mb-1.5">✦ 正位 Upright · ${card.upKeywords.join(' / ')}</div>
+              <p class="text-xs sm:text-sm text-indigo-100/90 leading-relaxed">${card.up.general}</p>
+            </div>
+            <div class="rounded-2xl bg-[#0e0c26]/75 border border-[#f8a8d0]/25 p-3.5">
+              <div class="text-xs font-bold text-[#f8a8d0] mb-1.5">✧ 逆位 Reversed · ${card.revKeywords.join(' / ')}</div>
+              <p class="text-xs sm:text-sm text-indigo-100/90 leading-relaxed">${card.rev.general}</p>
+            </div>
+          `
+          : `
+            <div class="inline-flex w-fit px-3 py-1 rounded-full text-xs font-bold ${isReversed ? 'bg-[#f8a8d0]/20 text-[#f8a8d0] border border-[#f8a8d0]/40' : 'bg-emerald-400/15 text-emerald-300 border border-emerald-400/35'}">
+              ${orientText}
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${(isReversed ? card.revKeywords : card.upKeywords).map(k => `<span class="px-2.5 py-1 rounded-full text-xs bg-indigo-500/20 border border-indigo-300/25 text-indigo-100">✦ ${k}</span>`).join('')}
+            </div>
+            <p class="text-xs sm:text-sm text-indigo-100/90 leading-relaxed">${(isReversed ? card.rev : card.up).general}</p>
+            <p class="text-xs sm:text-sm text-emerald-200/90 leading-relaxed">🐾 建议：${(isReversed ? card.rev : card.up).advice}</p>
+          `;
+
+        lightboxBody.innerHTML = `
+          <div class="w-48 sm:w-56 card-frame-9-16 shrink-0">
+            ${createFaceImgHTML(card, isReversed === true, false)}
+          </div>
+          <div class="flex-1 flex flex-col gap-3 w-full">
+            ${detailHTML}
+          </div>
+        `;
+        attachImgFallback(lightboxBody);
+        lightboxModal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeLightbox() {
+        lightboxModal.classList.remove('is-open');
+        if (!galleryModal.classList.contains('is-open')) {
+          document.body.style.overflow = '';
+        }
+      }
+
+      btnCloseLightbox.addEventListener('click', closeLightbox);
+      lightboxModal.addEventListener('click', (e) => {
+        if (e.target === lightboxModal) closeLightbox();
+      });
+
+      /* Esc 键关闭弹窗 */
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (lightboxModal.classList.contains('is-open')) closeLightbox();
+          else if (galleryModal.classList.contains('is-open')) closeGallery();
+        }
+      });
+
+      /* 启动动态星空 */
+      initStarfield();
+    })();
+  </script>
+</body>
+</html>
