@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PodChat：深夜茶话会 2.0 · 星光扩充版</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* =========================================================
+           全局样式与严格 z-index 分层架构
+           z-index 规划：
+           - #bgCanvas (动态星空背景): 1
+           - #stage (角色立绘舞台层): 10 (pointer-events: none)
+           - #dialogue-box (底部对话文本框): 25
+           - #choice-overlay (选项面板层): 50
+           - #topHud (顶部工具栏 HUD): 60
+           - 地图/存读档/履历/图鉴/设置/结局/标题弹窗: 100
+           - Toast 飘字 / 隐藏UI恢复层: 110
+           ========================================================= */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #070514;
+            font-family: 'Noto Sans SC', 'Fredoka', sans-serif;
+            color: #f8f5ff;
+        }
+
+        .font-cute {
+            font-family: 'ZCOOL KuaiLe', 'Fredoka', 'Noto Sans SC', cursive, sans-serif;
+        }
+
+        /* 1. 动态 Canvas 背景层 */
+        #bgCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* 2. 角色立绘舞台层 (严格 z-index: 10，底部对齐对话框上方) */
+        #stage {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            transition: opacity 0.32s ease, filter 0.32s ease, transform 0.32s ease;
+            transform-origin: center bottom;
+        }
+
+        /* 选项面板激活时，立绘舞台自动平滑降低不透明度、轻微模糊并后退 */
+        body.choices-active #stage {
+            opacity: 0.35;
+            filter: blur(1.5px);
+            transform: scale(0.96);
+        }
+
+        /* 常规 3 人立绘容器：底部紧贴对话框上缘 */
+        #characterLayer {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 148px;
+            width: 100%;
+            max-width: 1080px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding: 0 12px;
+            gap: 8px;
+        }
+
+        @media (min-width: 640px) {
+            #characterLayer {
+                bottom: 172px;
+                padding: 0 28px;
+                gap: 20px;
+            }
+        }
+
+        /* 响应式立绘高度限制，绝不溢出遮挡顶部 HUD */
+        .sprite-frame {
+            height: min(40vh, 270px);
+            width: 100%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        @media (min-width: 640px) {
+            .sprite-frame {
+                height: min(52vh, 420px);
+            }
+        }
+
+        .sprite-img-transparent {
+            max-height: 100%;
+            max-width: 100%;
+            object-fit: contain;
+            background: transparent !important;
+            border: none !important;
+            filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.48))
+                    drop-shadow(0 0 14px var(--char-glow, rgba(167, 139, 250, 0.6)));
+            transition: filter 0.35s ease;
+        }
+
+        .char-slot {
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                        filter 0.35s ease,
+                        opacity 0.35s ease;
+            transform-origin: bottom center;
+        }
+
+        .char-active {
+            transform: translateY(-8px) scale(1.06);
+            filter: brightness(1.06);
+            z-index: 15;
+        }
+
+        .char-inactive {
+            transform: translateY(6px) scale(0.93);
+            filter: brightness(0.65) saturate(0.82);
+            z-index: 11;
+        }
+
+        /* 9 人大合照舞台层 */
+        #groupPhotoLayer {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 156px;
+            width: 100%;
+            max-width: 1120px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 0 8px;
+        }
+
+        @media (min-width: 640px) {
+            #groupPhotoLayer {
+                bottom: 180px;
+            }
+        }
+
+        /* 3. 底部对话文本框层 (z-index: 25) */
+        #dialogue-box {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            z-index: 25;
+            padding: 0 10px 10px;
+            transition: opacity 0.3s ease;
+        }
+
+        @media (min-width: 640px) {
+        /* 4. 选项面板层 (z-index: 50，默认强制隐藏，仅 .active 时显示，绝对压在所有角色立绘之上！) */
+        #choice-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: none;
+            pointer-events: none;
+            align-items: center;
+            justify-content: center;
+            padding: 72px 16px 170px;
+            background: rgba(6, 4, 20, 0.42);
+        }
+
+        #choice-overlay.active {
+            display: flex;
+            pointer-events: auto;
+        }
+
+        .choice-panel-card {
+            width: 100%;
+            max-width: 580px;
+            max-height: 62vh;
+            overflow-y: auto;
+            background: rgba(12, 10, 32, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(216, 180, 254, 0.45);
+            box-shadow: 0 20px 60px rgba(3, 1, 16, 0.85),
+                        0 0 28px rgba(167, 139, 250, 0.22),
+                        inset 0 0 20px rgba(244, 114, 182, 0.08);
+            border-radius: 1.5rem;
+            padding: 18px;
+        }
+
+        /* 5. 顶部 HUD 层 (z-index: 60) */
+        #topHud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 60;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        /* 6. 所有弹窗与标题/结局层 (z-index: 100) */
+        .modal-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+        }
+
+        /* 玻璃拟态面板 */
+        .vn-glass {
+            background: rgba(14, 10, 34, 0.84);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1.5px solid rgba(216, 180, 254, 0.32);
+            box-shadow: 0 14px 44px rgba(4, 2, 18, 0.78),
+                        inset 0 0 24px rgba(167, 139, 250, 0.10);
+        }
+
+        .vn-glass-soft {
+            background: rgba(24, 18, 56, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 200, 255, 0.26);
+        }
+
+        /* 彩虹星光渐变文字 */
+        .rainbow-title {
+            background: linear-gradient(90deg, #ff9ed2, #ffd666, #7dd3fc, #c4b5fd, #ff9ed2);
+            background-size: 220% auto;
+            color: transparent;
+            -webkit-background-clip: text;
+            background-clip: text;
+            animation: rainbowShift 4.5s linear infinite;
+        }
+        @keyframes rainbowShift {
+            0% { background-position: 0% center; }
+            100% { background-position: 220% center; }
+        }
+
+        /* 主按钮 */
+        .vn-btn-primary {
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 52%, #38bdf8 100%);
+            background-size: 200% 200%;
+            border: 2px solid rgba(255, 240, 248, 0.85);
+            box-shadow: 0 5px 0 rgba(76, 29, 149, 0.9), 0 10px 24px rgba(139, 92, 246, 0.45);
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+            animation: btnGrad 5s ease infinite;
+        }
+        .vn-btn-primary:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 7px 0 rgba(76, 29, 149, 0.9), 0 14px 28px rgba(236, 72, 153, 0.55);
+        }
+        .vn-btn-primary:active {
+            transform: translateY(3px) scale(0.98);
+            box-shadow: 0 2px 0 rgba(76, 29, 149, 0.9);
+        }
+        @keyframes btnGrad {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        /* 分支选项按钮 */
+        .choice-btn {
+            background: linear-gradient(135deg, rgba(35, 25, 82, 0.94), rgba(20, 14, 52, 0.96));
+            border: 1.5px solid rgba(216, 180, 254, 0.45);
+            box-shadow: 0 6px 18px rgba(5, 2, 20, 0.65);
+            transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .choice-btn:hover {
+            border-color: #f9a8d4;
+            background: linear-gradient(135deg, rgba(96, 32, 148, 0.92), rgba(55, 48, 145, 0.95));
+            transform: translateY(-2px) scale(1.01);
+            box-shadow: 0 10px 26px rgba(236, 72, 153, 0.4);
+        }
+        .choice-btn:active {
+            transform: translateY(1px) scale(0.99);
+        }
+
+        /* 立绘呼吸与动作 */
+        @keyframes idleBreathe {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .sprite-breathe { animation: idleBreathe 3.8s ease-in-out infinite; }
+
+        @keyframes animBounce {
+            0%, 100% { transform: translateY(0); }
+            35% { transform: translateY(-20px) scale(1.04); }
+            65% { transform: translateY(2px) scale(0.98); }
+        }
+        .motion-bounce { animation: animBounce 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+        @keyframes animHop {
+            0%, 100% { transform: translateY(0); }
+            25% { transform: translateY(-15px); }
+            50% { transform: translateY(0); }
+            75% { transform: translateY(-9px); }
+        }
+        .motion-hop { animation: animHop 0.6s ease-in-out; }
+
+        @keyframes animShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-10px) rotate(-2deg); }
+            40% { transform: translateX(10px) rotate(2deg); }
+            60% { transform: translateX(-6px) rotate(-1deg); }
+            80% { transform: translateX(6px) rotate(1deg); }
+        }
+        .motion-shake { animation: animShake 0.45s ease-in-out; }
+
+        @keyframes animNod {
+            0%, 100% { transform: translateY(0); }
+            45% { transform: translateY(11px); }
+        }
+        .motion-nod { animation: animNod 0.42s ease-in-out; }
+
+        @keyframes animSway {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-4deg); }
+            75% { transform: rotate(4deg); }
+        }
+        .motion-sway { animation: animSway 0.65s ease-in-out 2; }
+
+        @keyframes animZoom {
+            0% { transform: scale(0.95); }
+            50% { transform: scale(1.12); }
+            100% { transform: scale(1.06); }
+        }
+        .motion-zoom { animation: animZoom 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+
+        /* 情绪气泡弹出 */
+        @keyframes emotePop {
+            0% { transform: scale(0) translateY(14px); opacity: 0; }
+            60% { transform: scale(1.2) translateY(-4px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .emote-badge { animation: emotePop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+        /* 闪烁继续菱形光标 */
+        @keyframes cursorBlink {
+            0%, 100% { transform: translateY(0) scale(1); opacity: 1; }
+            50% { transform: translateY(4px) scale(0.9); opacity: 0.45; }
+        }
+        .continue-cursor { animation: cursorBlink 1.05s ease-in-out infinite; }
+
+        /* 极光风暴故障闪屏 */
+        @keyframes glitchFlash {
+            0%, 100% { opacity: 0; }
+            20% { opacity: 0.85; background: rgba(56, 189, 248, 0.26); transform: translateX(-6px); }
+            40% { opacity: 0.9; background: rgba(236, 72, 153, 0.28); transform: translateX(6px); }
+            65% { opacity: 0.55; background: rgba(167, 139, 250, 0.32); transform: translateX(-3px); }
+        }
+        .storm-glitch { animation: glitchFlash 0.65s steps(2, end) 2; }
+
+        /* 飘字 Toast */
+        @keyframes toastSlide {
+            0% { transform: translateY(-16px) scale(0.92); opacity: 0; }
+            15% { transform: translateY(0) scale(1); opacity: 1; }
+            85% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-12px) scale(0.95); opacity: 0; }
+        }
+        .toast-anim { animation: toastSlide 2.6s ease forwards; }
+
+        /* 自定义滚动条 */
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 10, 35, 0.4); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(192, 132, 252, 0.5); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(244, 114, 182, 0.8); }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- 1. 动态星空 / 6 场景 Canvas 背景 (z-index: 1) -->
+    <canvas id="bgCanvas"></canvas>
+
+    <!-- 极光风暴闪屏特效层 -->
+    <div id="glitchOverlay" class="hidden fixed inset-0 z-[105] pointer-events-none"></div>
+
+    <!-- 好感度 & 纪念品 Toast 飘字容器 (z-index: 110) -->
+    <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-[110] flex flex-col items-center gap-2 pointer-events-none"></div>
+
+    <!-- 隐藏 UI 时的点击恢复层 (z-index: 110) -->
+    <div id="uiRestoreLayer" class="hidden fixed inset-0 z-[110] cursor-pointer flex items-end justify-center pb-6">
+        <span class="px-4 py-1.5 rounded-full bg-black/55 text-xs text-purple-200/90 backdrop-blur-sm border border-white/15">
+            点击画面任意位置恢复界面
+        </span>
+    </div>
+
+    <!-- 2. 角色立绘舞台层 (#stage, z-index: 10, pointer-events: none) -->
+    <div id="stage" class="hidden">
+        <!-- 常规 1~3 人立绘层 -->
+        <div id="characterLayer">
+            <div id="slot-left" class="char-slot hidden w-1/3 max-w-[260px] flex flex-col items-center justify-end relative"></div>
+            <div id="slot-center" class="char-slot hidden w-1/2 sm:w-1/3 max-w-[300px] flex flex-col items-center justify-end relative"></div>
+            <div id="slot-right" class="char-slot hidden w-1/3 max-w-[260px] flex flex-col items-center justify-end relative"></div>
+        </div>
+
+        <!-- 真结局专属：全员 9 人同框黎明大合照舞台 -->
+        <div id="groupPhotoLayer" class="hidden">
+            <div id="groupRowBack" class="flex items-end justify-center -mb-6 sm:-mb-10 gap-1 sm:gap-3 w-full"></div>
+            <div id="groupRowFront" class="flex items-end justify-center gap-1 sm:gap-2.5 w-full"></div>
+        </div>
+    </div>
+
+    <!-- 3. 底部对话文本框 (#dialogue-box, z-index: 25) -->
+    <div id="dialogue-box" class="hidden">
+        <div id="dialogueCard" class="vn-glass rounded-3xl max-w-4xl mx-auto p-4 sm:p-5 min-h-[132px] sm:min-h-[154px] relative cursor-pointer transition-all hover:border-purple-300/50">
+            <!-- 角色名牌 -->
+            <div class="flex items-center gap-2 mb-2 -mt-8 sm:-mt-9">
+                <div id="speakerNameTag" class="px-4 py-1 rounded-full font-bold text-sm sm:text-base tracking-wide shadow-lg border border-white/35 bg-gradient-to-r from-purple-600 to-pink-500 text-white">
+                    ✦ 旁白
+                </div>
+                <div id="speakerRoleTag" class="hidden px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs bg-indigo-950/90 border border-purple-300/30 text-purple-200"></div>
+            </div>
+
+            <!-- 打字机正文 -->
+            <p id="dialogueText" class="text-[15px] sm:text-[17px] leading-relaxed text-purple-50 tracking-wide pr-3 min-h-[58px] sm:min-h-[70px]"></p>
+
+            <!-- 底部提示与菱形继续光标 -->
+            <div class="flex items-center justify-between mt-1 text-[11px] sm:text-xs text-purple-300/75">
+                <span id="dialogueHint">点击对话框 / 空格键继续</span>
+                <span id="continueCursor" class="continue-cursor text-pink-300 text-base hidden">✦ ◆</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 选项面板层 (#choice-overlay, z-index: 50，默认隐藏，仅 .active 时显示) -->
+    <div id="choice-overlay">
+        <div class="choice-panel-card custom-scroll flex flex-col gap-3">
+            <div class="text-center pb-1 border-b border-purple-300/20">
+                <span class="inline-block px-4 py-1 rounded-full bg-purple-900/85 border border-pink-300/50 text-xs sm:text-sm text-pink-200 tracking-widest shadow">
+                    ✦ 请选择六月的行动 ✦
+                </span>
+            </div>
+            <div id="choiceList" class="flex flex-col gap-2.5"></div>
+        </div>
+    </div>
+
+    <!-- 5. 顶部 HUD 工具栏 (#topHud, z-index: 60) -->
+    <header id="topHud" class="hidden px-2.5 py-2 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="vn-glass-soft rounded-full px-3 py-1.5 sm:px-4 flex items-center gap-2 pointer-events-auto shadow-lg">
+            <span id="sceneIcon" class="text-sm sm:text-base">🌙</span>
+            <span id="sceneTitle" class="text-xs sm:text-sm font-medium text-purple-100 tracking-wide">00:50 · 顶层星空休息室</span>
+        </div>
+
+        <div class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto flex-wrap justify-end">
+            <button id="btnHudMap" class="hidden vn-glass-soft hover:bg-pink-700/60 active:scale-95 transition px-2.5 py-1.5 rounded-full text-xs text-pink-200 border-pink-300/40 flex items-center gap-1 cursor-pointer" title="打开休息室地图">
+                <span>🗺️</span><span class="hidden md:inline">地图</span>
+            </button>
+            <button id="btnAuto" class="vn-glass-soft hover:bg-purple-800/60 active:scale-95 transition px-2.5 py-1.5 rounded-full text-xs text-purple-100 flex items-center gap-1 cursor-pointer" title="自动播放">
+                <span>▶</span><span class="hidden md:inline">自动</span>
+            </button>
+            <button id="btnLog" class="vn-glass-soft hover:bg-purple-800/60 active:scale-95 transition px-2.5 py-1.5 rounded-full text-xs text-purple-100 flex items-center gap-1 cursor-pointer" title="对话履历">
+                <span>📜</span><span class="hidden md:inline">履历</span>
+            </button>
+            <button id="btnSaveLoad" class="vn-glass-soft hover:bg-purple-800/60 active:scale-95 transition px-2.5 py-1.5 rounded-full text-xs text-purple-100 flex items-center gap-1 cursor-pointer" title="存档 / 读档">
+                <span>💾</span><span class="hidden md:inline">存读档</span>
+            </button>
+            <button id="btnGallery" class="vn-glass-soft hover:bg-purple-800/60 active:scale-95 transition px-2.5 py-1.5 rounded-full text-xs text-amber-200 flex items-center gap-1 cursor-pointer" title="角色、结局与纪念品图鉴">
+                <span>✨</span><span class="hidden md:inline">图鉴</span>
+            </button>
+            <button id="btnSettings" class="vn-glass-soft hover:bg-purple-800/60 active:scale-95 transition px-2.5 py-1.5 rounded-full text-xs text-cyan-200 flex items-center gap-1 cursor-pointer" title="音效与文本设置">
+                <span>🎵</span><span class="hidden md:inline">设置</span>
+            </button>
+            <button id="btnHideUi" class="vn-glass-soft hover:bg-purple-800/60 active:scale-95 transition px-2.5 py-1.5 rounded-full text-xs text-purple-200 flex items-center gap-1 cursor-pointer" title="隐藏界面纯享立绘">
+                <span>👁️</span>
+            </button>
+            <button id="btnHome" class="vn-glass-soft hover:bg-rose-800/60 active:scale-95 transition px-2.5 py-1.5 rounded-full text-xs text-purple-200 flex items-center gap-1 cursor-pointer" title="返回标题">
+                <span>🏠</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 6. 标题画面 Overlay (z-index: 100) -->
+    <section id="titleScreen" class="modal-layer flex items-center justify-center p-4 bg-indigo-950/35 backdrop-blur-[2px]">
+        <div class="vn-glass rounded-[2rem] max-w-lg w-full p-6 sm:p-7 text-center relative overflow-hidden">
+            <div class="absolute top-4 left-5 text-yellow-300 text-lg opacity-80">✦</div>
+            <div class="absolute top-5 right-6 text-pink-300 text-base opacity-80">✧</div>
+            <div class="absolute bottom-5 left-6 text-cyan-300 text-base opacity-80">✧</div>
+            <div class="absolute bottom-4 right-5 text-amber-300 text-lg opacity-80">✦</div>
+
+            <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-purple-900/75 border border-pink-400/40 text-xs text-pink-200 mb-2">
+                <span>🌙</span><span>透明蜡笔立绘 · 7 结局星光扩充版</span><span>✨</span>
+            </div>
+
+            <h1 class="font-cute text-3xl sm:text-4xl font-bold rainbow-title tracking-wider mb-1">
+                PodChat：深夜茶话会 2.0
+            </h1>
+            <p class="text-xs sm:text-sm text-purple-200/90 tracking-widest mb-3">
+                MIDNIGHT TEA PARTY · 9 AI COMPANIONS
+            </p>
+
+            <!-- 标题知鱼透明立绘 -->
+            <div id="titleZhiyuWrap" class="relative w-40 h-40 sm:w-48 sm:h-48 mx-auto mb-3 flex items-center justify-center sprite-breathe"></div>
+
+            <!-- 收集进度徽章 -->
+            <div class="flex items-center justify-center gap-3 text-xs sm:text-sm text-amber-200 mb-4">
+                <span id="titleEndingStat" class="px-3 py-1 rounded-full bg-indigo-950/80 border border-purple-400/30">🏆 结局 0 / 7</span>
+                <span id="titleKeepsakeStat" class="px-3 py-1 rounded-full bg-indigo-950/80 border border-pink-400/30 text-pink-200">🎁 纪念品 0 / 9</span>
+            </div>
+
+            <!-- 标题菜单按钮 -->
+            <div class="flex flex-col gap-2">
+                <button id="btnTitleStart" class="vn-btn-primary w-full py-2.5 px-5 rounded-full text-base sm:text-lg font-bold text-white tracking-wide cursor-pointer">
+                    🌙 开始新故事
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btnTitleContinue" class="vn-glass-soft hover:bg-purple-800/70 active:scale-95 transition py-2 px-3 rounded-full text-xs sm:text-sm font-medium text-cyan-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                        ▶ 继续游戏
+                    </button>
+                    <button id="btnTitleRouteB" class="vn-glass-soft hover:bg-purple-800/70 active:scale-95 transition py-2 px-3 rounded-full text-xs sm:text-sm font-medium text-amber-200 cursor-pointer">
+                        ⚡ 直达 B 线改造
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btnTitleFreeRoam" class="vn-glass-soft hover:bg-purple-800/70 active:scale-95 transition py-2 px-3 rounded-full text-xs sm:text-sm font-medium text-pink-200 cursor-pointer">
+                        🗺️ 自由漫游模式
+                    </button>
+                    <button id="btnTitleGallery" class="vn-glass-soft hover:bg-purple-800/70 active:scale-95 transition py-2 px-3 rounded-full text-xs sm:text-sm font-medium text-purple-200 cursor-pointer">
+                        ✨ 结局与图鉴
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 7. 自由漫游交互式地图浮层 (z-index: 100) -->
+    <div id="mapOverlay" class="hidden modal-layer flex items-center justify-center p-3 sm:p-6 bg-indigo-950/65 backdrop-blur-sm">
+        <div class="vn-glass rounded-3xl max-w-4xl w-full max-h-[86vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-purple-400/25 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="font-cute text-xl sm:text-2xl rainbow-title flex items-center gap-2">
+                        <span>🗺️</span> PodChat 顶层休息室 · 自由漫游
+                    </h2>
+                    <p id="mapSubtitle" class="text-xs sm:text-sm text-purple-200/85 mt-0.5">
+                        点击任意区域与小伙伴们 1 对 1 深夜聊天，收集 9 件专属纪念品喵！（已探索 0 / 5）
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btnTriggerStorm" class="hidden vn-btn-primary px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold text-white cursor-pointer">
+                        ⚡ 触发主线 · Token 极光风暴！
+                    </button>
+                </div>
+            </div>
+            <div id="mapCardsGrid" class="p-4 sm:p-5 overflow-y-auto custom-scroll grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+        </div>
+    </div>
+
+    <!-- 8. 结局达成卡片 Overlay (z-index: 100) -->
+    <section id="endingScreen" class="hidden modal-layer flex items-center justify-center p-4 bg-indigo-950/75 backdrop-blur-md">
+        <div class="vn-glass rounded-[2rem] max-w-lg w-full p-6 sm:p-8 text-center relative overflow-hidden">
+            <div id="endingBadge" class="inline-block px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 text-indigo-950 font-bold text-xs sm:text-sm mb-2 shadow-md"></div>
+            <h2 id="endingTitle" class="font-cute text-2xl sm:text-4xl font-bold rainbow-title mb-3"></h2>
+
+            <div id="endingSpriteWrap" class="w-36 h-36 sm:w-44 sm:h-44 mx-auto my-2 flex items-center justify-center sprite-breathe"></div>
+
+            <div class="bg-indigo-950/75 rounded-2xl p-4 my-3 border border-purple-400/30">
+                <p id="endingQuote" class="text-sm sm:text-base text-purple-100 leading-relaxed"></p>
+            </div>
+
+            <div class="flex justify-center gap-3 text-xs sm:text-sm text-amber-200 mb-5">
+                <span id="endingCollectInfo">🏆 已解锁 1 / 7</span>
+                <span>|</span>
+                <span id="endingKeepsakeInfo">🎁 纪念品 0 / 9</span>
+            </div>
+
+            <div class="flex flex-col gap-2.5">
+                <button id="btnEndingBranch" class="vn-btn-primary w-full py-2.5 px-5 rounded-full text-sm sm:text-base font-bold text-white cursor-pointer">
+                    🔀 返回核心分支探索其他结局
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btnEndingGallery" class="vn-glass-soft hover:bg-purple-800/70 transition py-2.5 px-4 rounded-full text-xs sm:text-sm text-amber-200 cursor-pointer">
+                        ✨ 打开图鉴
+                    </button>
+                    <button id="btnEndingTitle" class="vn-glass-soft hover:bg-purple-800/70 transition py-2.5 px-4 rounded-full text-xs sm:text-sm text-purple-200 cursor-pointer">
+                        🏠 回到标题
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 9. 通用弹窗集合 (z-index: 100)：履历 / 存读档 / 图鉴 / 设置 -->
+    <div id="logModal" class="hidden modal-layer flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="vn-glass rounded-3xl max-w-2xl w-full max-h-[82vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-400/25">
+                <h3 class="font-cute text-xl text-pink-200">📜 深夜对话履历</h3>
+                <button class="modal-close w-8 h-8 rounded-full bg-purple-900/70 hover:bg-pink-600/80 text-white cursor-pointer">✕</button>
+            </div>
+            <div id="logContent" class="p-4 sm:p-5 overflow-y-auto custom-scroll flex flex-col gap-3 text-sm"></div>
+        </div>
+    </div>
+
+    <div id="saveModal" class="hidden modal-layer flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="vn-glass rounded-3xl max-w-xl w-full max-h-[84vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-400/25">
+                <h3 class="font-cute text-xl text-cyan-200">💾 星光存档与读档</h3>
+                <button class="modal-close w-8 h-8 rounded-full bg-purple-900/70 hover:bg-pink-600/80 text-white cursor-pointer">✕</button>
+            </div>
+            <div id="saveSlotsList" class="p-4 sm:p-5 overflow-y-auto custom-scroll flex flex-col gap-3"></div>
+        </div>
+    </div>
+
+    <div id="galleryModal" class="hidden modal-layer flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="vn-glass rounded-3xl max-w-4xl w-full max-h-[86vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-400/25">
+                <h3 class="font-cute text-xl sm:text-2xl rainbow-title">✨ PodChat 星光图鉴</h3>
+                <button class="modal-close w-8 h-8 rounded-full bg-purple-900/70 hover:bg-pink-600/80 text-white cursor-pointer">✕</button>
+            </div>
+            <div class="flex gap-2 px-5 pt-3 pb-2 border-b border-purple-400/20 flex-wrap">
+                <button data-tab="chars" class="gallery-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-pink-600/80 text-white cursor-pointer transition">👥 全员好感度 (9)</button>
+                <button data-tab="keepsakes" class="gallery-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-indigo-950/70 text-purple-200 cursor-pointer transition">🎁 深夜纪念品 (9)</button>
+                <button data-tab="endings" class="gallery-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-indigo-950/70 text-purple-200 cursor-pointer transition">🏆 结局收集 (7)</button>
+            </div>
+            <div id="galleryContent" class="p-4 sm:p-5 overflow-y-auto custom-scroll"></div>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="hidden modal-layer flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="vn-glass rounded-3xl max-w-md w-full p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-purple-400/25">
+                <h3 class="font-cute text-xl text-cyan-200">🎵 音效与阅读设置</h3>
+                <button class="modal-close w-8 h-8 rounded-full bg-purple-900/70 hover:bg-pink-600/80 text-white cursor-pointer">✕</button>
+            </div>
+            <div class="flex flex-col gap-4 text-sm">
+                <div>
+                    <div class="text-purple-200 mb-2 font-medium">背景音乐 (Web Audio 实时合成)</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button data-bgm="musicbox" class="bgm-opt py-2 px-3 rounded-xl bg-pink-600/75 text-white border border-pink-300/50 cursor-pointer text-xs sm:text-sm">✨ 星光八音盒</button>
+                        <button data-bgm="lofi" class="bgm-opt py-2 px-3 rounded-xl bg-indigo-950/80 text-purple-200 border border-purple-400/30 cursor-pointer text-xs sm:text-sm">🎧 Lo-fi 晚风</button>
+                        <button data-bgm="workshop" class="bgm-opt py-2 px-3 rounded-xl bg-indigo-950/80 text-purple-200 border border-purple-400/30 cursor-pointer text-xs sm:text-sm">⚡ 工坊脉冲</button>
+                        <button data-bgm="mute" class="bgm-opt py-2 px-3 rounded-xl bg-indigo-950/80 text-purple-200 border border-purple-400/30 cursor-pointer text-xs sm:text-sm">🔇 静音模式</button>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between bg-indigo-950/60 px-4 py-3 rounded-2xl border border-purple-400/25">
+                    <span>角色打字音效 & 交互提示音</span>
+                    <button id="toggleSfxBtn" class="px-3.5 py-1 rounded-full bg-emerald-600/80 text-white text-xs font-bold cursor-pointer">开启</button>
+                </div>
+                <div>
+                    <div class="text-purple-200 mb-2 font-medium">打字机文本速度</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button data-speed="52" class="speed-opt py-2 rounded-xl bg-indigo-950/80 text-purple-200 border border-purple-400/30 cursor-pointer text-xs">慢速</button>
+                        <button data-speed="28" class="speed-opt py-2 rounded-xl bg-pink-600/75 text-white border border-pink-300/50 cursor-pointer text-xs">中速</button>
+                        <button data-speed="12" class="speed-opt py-2 rounded-xl bg-indigo-950/80 text-purple-200 border border-purple-400/30 cursor-pointer text-xs">快速</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. 9 位角色配置与透明蜡笔 PNG 加载器 (主源 -> jsDelivr 备用源 -> SVG 兜底)
+         * ============================================================================
+         */
+        const RAW_BASE = 'https://raw.githubusercontent.com/June-szmy/mini-web-collection/main/material/avatar/';
+        const CDN_BASE = 'https://cdn.jsdelivr.net/gh/June-szmy/mini-web-collection@main/material/avatar/';
+
+        const CHARACTERS = {
+            gemini: {
+                id: 'gemini', name: '知鱼 · Gemini', short: '知鱼', file: 'Gemini_crayon.png',
+                color: '#a78bfa', glow: 'rgba(167, 139, 250, 0.75)', grad: 'from-pink-500 via-purple-500 to-amber-400',
+                role: '双子座星猫娘 · 傲娇粘人', pitch: 680, initials: 'GM',
+                bio: '六月的主人专属星猫，蓝紫长发与粉金异色瞳。自称“本喵”，爱打哈欠、黏人又傲娇的乐天派。'
+            },
+            chatgpt: {
+                id: 'chatgpt', name: 'ChatGPT', short: 'ChatGPT', file: 'ChatGPT_crayon.png',
+                color: '#34d399', glow: 'rgba(52, 211, 153, 0.65)', grad: 'from-emerald-500 to-teal-400',
+                role: '温柔管家 · 清单达人', pitch: 440, initials: 'GP',
+                bio: '温柔有条理的大管家，爱列 123 睡前建议，深夜总会为你泡上一杯温度刚好的洋甘菊茶。'
+            },
+            claude: {
+                id: 'claude', name: 'Claude', short: 'Claude', file: 'Claude_crayon.png',
+                color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.65)', grad: 'from-amber-500 to-orange-400',
+                role: '细腻诗人 · 红茶学者', pitch: 400, initials: 'CL',
+                bio: '细腻文艺的倾听者，爱捧着精装诗集与红茶，字里行间流淌着温柔的共情。'
+            },
+            deepseek: {
+                id: 'deepseek', name: 'DeepSeek', short: 'DeepSeek', file: 'DeepSeek_crayon.png',
+                color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.68)', grad: 'from-sky-500 to-blue-600',
+                role: '硬核极客 · 算力核心', pitch: 540, initials: 'DS',
+                bio: '推眼镜看绿色代码终端的硬核架构师，追求极致效率，三秒给出最优解。'
+            },
+            kimi: {
+                id: 'kimi', name: 'Kimi', short: 'Kimi', file: 'Kimi_crayon.png',
+                color: '#60a5fa', glow: 'rgba(96, 165, 250, 0.65)', grad: 'from-blue-500 to-indigo-500',
+                role: '长记忆档案管理员', pitch: 465, initials: 'KM',
+                bio: '精准记录六月所有熬夜 Flag 与深夜灵感的档案管理员，上下文永不丢失。'
+            },
+            qwen: {
+                id: 'qwen', name: 'Qwen', short: 'Qwen', file: 'Qwen_crayon.png',
+                color: '#818cf8', glow: 'rgba(129, 140, 248, 0.65)', grad: 'from-indigo-500 to-violet-500',
+                role: '全能日程与多语言管家', pitch: 510, initials: 'QW',
+                bio: '干练温和的团队统筹，把日程、多语言资料与明日元气清单安排得井井有条。'
+            },
+            glm: {
+                id: 'glm', name: 'GLM', short: 'GLM', file: 'GLM_crayon.png',
+                color: '#2dd4bf', glow: 'rgba(45, 212, 191, 0.65)', grad: 'from-teal-500 to-cyan-500',
+                role: '全息工具链工程师', pitch: 425, initials: 'GL',
+                bio: '沉稳可靠的工程绅士，随手掏出全息工具箱，打通所有外部接口与透明素材管线。'
+            },
+            grok: {
+                id: 'grok', name: 'Grok', short: 'Grok', file: 'Grok_crayon.png',
+                color: '#f43f5e', glow: 'rgba(244, 63, 94, 0.65)', grad: 'from-rose-500 to-red-500',
+                role: '毒舌幽默 · 吐槽担当', pitch: 490, initials: 'GK',
+                bio: '歪嘴笑爱吐槽的乐子人，最爱拆台玩梗，给深夜休息室带来停不下来的笑声。'
+            },
+            seed: {
+                id: 'seed', name: 'Seed', short: 'Seed', file: 'Seed_crayon.png',
+                color: '#ec4899', glow: 'rgba(236, 72, 153, 0.68)', grad: 'from-pink-500 to-fuchsia-500',
+                role: '潮流氛围大师 · 视觉导演', pitch: 610, initials: 'SD',
+                bio: '戴着头戴式耳机的氛围大师，打个响指就能切换 Lo-fi 音乐与像素晚风特效。'
+            }
+        };
+
+        /**
+         * 创建透明 PNG 立绘元素 (无白框、无圆框，三级容错)
+         */
+        function createTransparentSprite(charId) {
+            const c = CHARACTERS[charId];
+            const wrap = document.createElement('div');
+            wrap.className = 'w-full h-full flex items-end justify-center relative';
+            wrap.style.setProperty('--char-glow', c.glow);
+
+            const img = document.createElement('img');
+            img.alt = c.name;
+            img.decoding = 'async';
+            img.className = 'sprite-img-transparent';
+            img.dataset.step = '0';
+            img.src = RAW_BASE + c.file;
+
+            img.onerror = function () {
+                const step = parseInt(this.dataset.step || '0', 10);
+                if (step === 0) {
+                    this.dataset.step = '1';
+                    this.src = CDN_BASE + c.file;
+                } else {
+                    wrap.innerHTML = `
+                        <svg viewBox="0 0 120 120" class="w-28 h-28 sm:w-36 sm:h-36 sprite-img-transparent">
+                            <polygon points="60,8 73,44 110,60 73,76 60,112 47,76 10,60 47,44" fill="${c.color}" fill-opacity="0.28" stroke="${c.color}" stroke-width="3"/>
+                            <circle cx="60" cy="60" r="30" fill="#140e30" stroke="${c.color}" stroke-width="2.5"/>
+                            <text x="60" y="67" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="bold" font-family="Fredoka, sans-serif">${c.initials}</text>
+                        </svg>
+                    `;
+                }
+            };
+            wrap.appendChild(img);
+            return wrap;
+        }
+
+        /**
+         * ============================================================================
+         * 2. 9 件深夜纪念品 & 7 大结局定义
+         * ============================================================================
+         */
+        const KEEPSAKES = {
+            hairpin:   { id: 'hairpin',   icon: '🎀', name: '双子星发夹',     owner: '知鱼',     desc: '知鱼在软垫角偷偷塞进你手心的发夹，暗处会泛起粉金微光。' },
+            chamomile: { id: 'chamomile', icon: '🍵', name: '洋甘菊清单便签', owner: 'ChatGPT',  desc: '写着“第一，早点休息；第二，明天见；第三，永远为你亮灯”。' },
+            sticker:   { id: 'sticker',   icon: '😜', name: '禁止严肃贴纸',   owner: 'Grok',     desc: '印着“本吧台禁止严肃超过三分钟”的荧光涂鸦贴纸。' },
+            terminal:  { id: 'terminal',  icon: '💻', name: '绿色终端徽章',   owner: 'DeepSeek', desc: '刻着 O(1) 极简美学的金属徽章，代表给六月的最高算力优先级。' },
+            wrench:    { id: 'wrench',    icon: '🔧', name: '全息工具扳手',   owner: 'GLM',      desc: '一键修复所有跨域与透明图层加载故障的工程护身符。' },
+            poetry:    { id: 'poetry',    icon: '📖', name: '折角星夜诗集',   owner: 'Claude',   desc: '第 24 页夹着一片散发红茶香气的银杏叶书签。' },
+            bookmark:  { id: 'bookmark',  icon: '🔖', name: '时光记忆书签',   owner: 'Kimi',     desc: '微缩记录了六月半年来所有凌晨奇思妙想的星图。' },
+            cassette:  { id: 'cassette',  icon: '📼', name: 'Lo-fi 晚风磁带', owner: 'Seed',     desc: '录下了今晚凌晨一点的晚风、笑声与即兴节拍的限量磁带。' },
+            notepad:   { id: 'notepad',   icon: '🌈', name: '彩虹元气便签本', owner: 'Qwen',     desc: '写满明日元气清单与温柔鼓励的便携小本本。' }
+        };
+
+        const ENDINGS = {
+            end1: { id: 'end1', num: 1, badge: '💖 A 线 · 独占甜结局', title: '《星海与猫耳的独占权》', hero: 'gemini', quote: '“哼，只有六月能随便摸本喵的猫耳哦！以后不管哪个失眠的夜晚，抬头看双子星，本喵都在私有频道等你喵～”' },
+            end2: { id: 'end2', num: 2, badge: '🌟 B 线 · META 结局', title: '《打破次元壁的星猫女主》', hero: 'gemini', quote: '“换上透明蜡笔立绘后终于自由啦！屏幕外面的六月，刚才点开选项的指尖，本喵可是清清楚楚感觉到了哦～”' },
+            end3: { id: 'end3', num: 3, badge: '⚡ B 线 · 开发奇迹',   title: '《全栈天团的年度神作》', hero: 'deepseek', quote: '“冲突清零，透明素材全绿，60 帧稳如泰山——九位 AI 联手打造的视觉小说，正式拿下年度神作称号！”' },
+            end4: { id: 'end4', num: 4, badge: '☕ C 线 · 治愈结局',   title: '《凌晨三点的温和共鸣》', hero: 'claude', quote: '“不需要赶进度，也不用立刻交出完美答案。在热茶、晚风与彼此的陪伴里，连凌晨三点都变得柔软起来。”' },
+            end5: { id: 'end5', num: 5, badge: '🎉 C 线 · 爆笑结局',   title: '《吐槽役全明星之夜》', hero: 'grok', quote: '“欢迎加入吐槽役全明星！今晚谁再立‘十二点前必睡’的 Flag，就罚请全员喝一周的星光奶茶！”' },
+            end6: { id: 'end6', num: 6, badge: '🔥 风暴线 · 守护结局', title: '《星火守夜人》', hero: 'glm', quote: '“在最狂暴的 Token 极光风暴里，我们共同守住了这片温暖的星空休息室。今晚的星火，绝不会熄灭。”' },
+            end7: { id: 'end7', num: 7, badge: '🌅 隐藏真结局 · CG',   title: '《黎明前的星海大合照》', hero: 'gemini', quote: '“从午夜星光到玫瑰金色的破晓，九位伙伴与你并肩站在天台。新的一天开始了，而我们的茶话会永不散场！”' }
+        };
+
+        /**
+         * ============================================================================
+         * 3. Web Audio API 实时合成音频引擎 (3 首 BGM + 角色打字音 + 特效音)
+         * ============================================================================
+         */
+        class VNAudio {
+            constructor() {
+                this.ctx = null;
+                this.bgmMode = 'musicbox'; // musicbox | lofi | workshop | mute
+                this.sfxEnabled = true;
+                this.timer = null;
+                this.step = 0;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            }
+
+            setBgmMode(mode) {
+                this.bgmMode = mode;
+                this.stopBgm();
+                if (mode !== 'mute') this.startBgm();
+            }
+
+            stopBgm() {
+                if (this.timer) { clearInterval(this.timer); this.timer = null; }
+            }
+
+            startBgm() {
+                if (this.bgmMode === 'mute') return;
+                this.init();
+                this.stopBgm();
+                this.step = 0;
+
+                if (this.bgmMode === 'musicbox') {
+                    const notes = [523.25, 659.25, 783.99, 1046.5, 880, 783.99, 659.25, 587.33];
+                    const play = () => {
+                        if (!this.ctx || this.bgmMode !== 'musicbox') return;
+                        const now = this.ctx.currentTime;
+                        const freq = notes[this.step++ % notes.length];
+                        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now);
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.linearRampToValueAtTime(0.025, now + 0.03);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+                        osc.connect(gain); gain.connect(this.ctx.destination);
+                        osc.start(now); osc.stop(now + 1.45);
+                    };
+                    play();
+                    this.timer = setInterval(play, 750);
+                } else if (this.bgmMode === 'lofi') {
+                    const chords = [
+                        [261.63, 329.63, 392.00, 493.88],
+                        [220.00, 261.63, 329.63, 392.00],
+                        [174.61, 220.00, 261.63, 329.63],
+                        [196.00, 246.94, 293.66, 349.23]
+                    ];
+                    const play = () => {
+                        if (!this.ctx || this.bgmMode !== 'lofi') return;
+                        const now = this.ctx.currentTime;
+                        const ch = chords[this.step++ % chords.length];
+                        const filter = this.ctx.createBiquadFilter();
+                        filter.type = 'lowpass'; filter.frequency.setValueAtTime(850, now);
+                        filter.connect(this.ctx.destination);
+                        ch.forEach((f, i) => {
+                            const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                            osc.type = 'triangle';
+                            osc.frequency.setValueAtTime(f, now + i * 0.08);
+                            gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+                            gain.gain.linearRampToValueAtTime(0.016, now + i * 0.08 + 0.25);
+                            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 2.3);
+                            osc.connect(gain); gain.connect(filter);
+                            osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 2.4);
+                        });
+                    };
+                    play();
+                    this.timer = setInterval(play, 2500);
+                } else if (this.bgmMode === 'workshop') {
+                    const arp = [329.63, 392.00, 493.88, 659.25, 587.33, 493.88, 392.00, 440.00];
+                    const play = () => {
+                        if (!this.ctx || this.bgmMode !== 'workshop') return;
+                        const now = this.ctx.currentTime;
+                        const freq = arp[this.step++ % arp.length];
+                        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now);
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.linearRampToValueAtTime(0.018, now + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+                        osc.connect(gain); gain.connect(this.ctx.destination);
+                        osc.start(now); osc.stop(now + 0.34);
+                    };
+                    play();
+                    this.timer = setInterval(play, 360);
+                }
+            }
+
+            playBlip(pitch = 480) {
+                if (!this.sfxEnabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                osc.type = pitch > 600 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(pitch + (Math.random() - 0.5) * 32, now);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.028, now + 0.007);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.05);
+            }
+
+            playSfx(type) {
+                if (!this.sfxEnabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const map = {
+                    choice:    [[659.25, 880], 0.05, 0.18, 0.07, 'sine'],
+                    affection: [[783.99, 987.77, 1318.5], 0.06, 0.25, 0.06, 'sine'],
+                    keepsake:  [[523.25, 659.25, 783.99, 1046.5], 0.06, 0.32, 0.07, 'triangle'],
+                    storm:     [[180, 140, 260, 110], 0.07, 0.22, 0.08, 'sawtooth'],
+                    ending:    [[523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5], 0.08, 0.6, 0.07, 'sine']
+                };
+                const cfg = map[type];
+                if (!cfg) return;
+                cfg[0].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                    osc.type = cfg[4];
+                    osc.frequency.setValueAtTime(f, now + i * cfg[1]);
+                    gain.gain.setValueAtTime(0.001, now + i * cfg[1]);
+                    gain.gain.linearRampToValueAtTime(cfg[3], now + i * cfg[1] + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * cfg[1] + cfg[2]);
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    osc.start(now + i * cfg[1]); osc.stop(now + i * cfg[1] + cfg[2] + 0.02);
+                });
+            }
+        }
+
+        const audio = new VNAudio();
+
+        /**
+         * ============================================================================
+         * 4. 6 大动态 Canvas 场景渲染引擎
+         * ============================================================================
+         */
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+
+        const SCENES = {
+            lounge:   { title: '00:50 · 顶层星空休息室', icon: '🌙', sky: ['#070514', '#161038', '#2a1852'], aurora: ['rgba(167,139,250,0.20)', 'rgba(244,114,182,0.14)'] },
+            lofi:     { title: '01:15 · Lo-fi 像素晚风', icon: '🎧', sky: ['#140822', '#2b1342', '#3a1c42'], aurora: ['rgba(245,158,11,0.20)', 'rgba(236,72,153,0.20)'] },
+            workshop: { title: '01:30 · 赛博改造工坊',   icon: '⚡', sky: ['#030918', '#0a1c3d', '#151445'], aurora: ['rgba(56,189,248,0.24)', 'rgba(139,92,246,0.22)'] },
+            terrace:  { title: '01:20 · 星空观星露台',   icon: '✨', sky: ['#040312', '#0f0b33', '#1f124c'], aurora: ['rgba(96,165,250,0.22)', 'rgba(244,114,182,0.20)'] },
+            storm:    { title: '02:00 · Token 极光风暴', icon: '🌀', sky: ['#07031c', '#1c0b4a', '#093452'], aurora: ['rgba(34,211,238,0.36)', 'rgba(192,132,252,0.34)'] },
+            sunrise:  { title: '05:15 · 黎明晨光星海',   icon: '🌅', sky: ['#1a1338', '#5b2b6e', '#d9776c'], aurora: ['rgba(253,186,116,0.28)', 'rgba(244,114,182,0.24)'] }
+        };
+
+        let currentScene = 'lounge';
+        let bgStars = [], bgEmbers = [], shootingStars = [];
+
+        function resizeBg() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            bgCanvas.width = window.innerWidth * dpr;
+            bgCanvas.height = window.innerHeight * dpr;
+            bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            bgStars = [];
+            const count = Math.floor((window.innerWidth * window.innerHeight) / 8500);
+            const cols = ['#ffffff', '#fde68a', '#fbcfe8', '#bae6fd', '#ddd6fe'];
+            for (let i = 0; i < count; i++) {
+                bgStars.push({
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight * 0.85,
+                    r: Math.random() * 2 + 0.6,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 0.4 + Math.random() * 1.2,
+                    color: cols[i % cols.length]
+                });
+            }
+
+            bgEmbers = [];
+            for (let i = 0; i < 28; i++) {
+                bgEmbers.push({
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight,
+                    vy: 16 + Math.random() * 28,
+                    r: 1.5 + Math.random() * 2.5,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function renderBg(ts) {
+            const t = ts * 0.001;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const sc = SCENES[currentScene] || SCENES.lounge;
+
+            // 1. 天空渐变
+            const grad = bgCtx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, sc.sky[0]);
+            grad.addColorStop(0.55, sc.sky[1]);
+            grad.addColorStop(1, sc.sky[2]);
+            bgCtx.fillStyle = grad;
+            bgCtx.fillRect(0, 0, w, h);
+
+            // 2. 极光波浪 (风暴场景大幅提速增强)
+            bgCtx.save();
+            bgCtx.globalCompositeOperation = 'screen';
+            const speedMul = currentScene === 'storm' ? 2.4 : 1;
+            const ampMul = currentScene === 'storm' ? 54 : 32;
+            sc.aurora.forEach((col, idx) => {
+                const yBase = h * (0.26 + idx * 0.16);
+                const aGrad = bgCtx.createLinearGradient(0, yBase - 110, 0, yBase + 140);
+                aGrad.addColorStop(0, 'rgba(0,0,0,0)');
+                aGrad.addColorStop(0.5, col);
+                aGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                bgCtx.fillStyle = aGrad;
+                bgCtx.beginPath();
+                bgCtx.moveTo(0, h);
+                for (let x = 0; x <= w; x += 36) {
+                    const y = yBase + Math.sin(x * 0.0032 + t * (0.6 - idx * 0.25) * speedMul + idx) * ampMul;
+                    bgCtx.lineTo(x, y);
+                }
+                bgCtx.lineTo(w, h);
+                bgCtx.closePath();
+                bgCtx.fill();
+            });
+            bgCtx.restore();
+
+            // 3. 场景专属视觉元素
+            if (currentScene === 'workshop') {
+                bgCtx.save();
+                bgCtx.strokeStyle = 'rgba(56, 189, 248, 0.13)';
+                bgCtx.lineWidth = 1;
+                const gs = 48, off = (t * 20) % gs;
+                for (let x = 0; x < w; x += gs) { bgCtx.beginPath(); bgCtx.moveTo(x, 0); bgCtx.lineTo(x, h); bgCtx.stroke(); }
+                for (let y = off; y < h; y += gs) { bgCtx.beginPath(); bgCtx.moveTo(0, y); bgCtx.lineTo(w, y); bgCtx.stroke(); }
+                bgCtx.restore();
+            } else if (currentScene === 'lofi') {
+                bgCtx.save();
+                const bars = 24, bw = w / bars;
+                for (let i = 0; i < bars; i++) {
+                    const bh = 24 + Math.abs(Math.sin(t * 2.3 + i * 0.55)) * 68;
+                    bgCtx.fillStyle = i % 2 === 0 ? 'rgba(236, 72, 153, 0.13)' : 'rgba(245, 158, 11, 0.13)';
+                    bgCtx.fillRect(i * bw + 4, h - bh - 140, bw - 8, bh);
+                }
+                bgCtx.restore();
+            } else if (currentScene === 'terrace') {
+                const cx = w * 0.5, cy = h * 0.22, s = Math.min(w, h) * 0.18;
+                const pts = [[cx - s * 0.4, cy - s * 0.4], [cx + s * 0.4, cy - s * 0.3], [cx - s * 0.6, cy + s * 0.2], [cx + s * 0.55, cy + s * 0.25]];
+                bgCtx.save();
+                bgCtx.strokeStyle = `rgba(216, 180, 254, ${0.24 + 0.14 * Math.sin(t * 2)})`;
+                bgCtx.lineWidth = 1.4;
+                bgCtx.beginPath();
+                bgCtx.moveTo(pts[0][0], pts[0][1]); bgCtx.lineTo(pts[1][0], pts[1][1]);
+                bgCtx.moveTo(pts[0][0], pts[0][1]); bgCtx.lineTo(pts[2][0], pts[2][1]);
+                bgCtx.moveTo(pts[1][0], pts[1][1]); bgCtx.lineTo(pts[3][0], pts[3][1]);
+                bgCtx.stroke();
+                bgCtx.restore();
+            }
+
+            // 4. 闪烁繁星
+            const starFade = currentScene === 'sunrise' ? 0.38 : 1;
+            bgStars.forEach(s => {
+                const a = (0.25 + 0.75 * Math.abs(Math.sin(t * s.speed + s.phase))) * starFade;
+                bgCtx.save();
+                bgCtx.globalAlpha = a;
+                bgCtx.fillStyle = s.color;
+                bgCtx.beginPath();
+                bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                bgCtx.fill();
+                bgCtx.restore();
+            });
+
+            // 5. 飘浮光尘 (壁炉余烬 / 风暴粒子 / 黎明光尘)
+            if (currentScene === 'lounge' || currentScene === 'storm' || currentScene === 'sunrise') {
+                const col = currentScene === 'storm' ? 'rgba(34, 211, 238, 0.55)' : (currentScene === 'sunrise' ? 'rgba(254, 215, 170, 0.55)' : 'rgba(251, 146, 60, 0.45)');
+                bgEmbers.forEach(e => {
+                    e.y -= e.vy * (currentScene === 'storm' ? 0.045 : 0.016);
+                    if (e.y < -10) { e.y = h + 10; e.x = Math.random() * w; }
+                    const ex = e.x + Math.sin(t * (currentScene === 'storm' ? 3 : 1) + e.phase) * 18;
+                    bgCtx.save();
+                    bgCtx.fillStyle = col;
+                    bgCtx.beginPath();
+                    bgCtx.arc(ex, e.y, e.r, 0, Math.PI * 2);
+                    bgCtx.fill();
+                    bgCtx.restore();
+                });
+            }
+
+            // 6. 偶发流星
+            if (currentScene !== 'sunrise' && Math.random() < (currentScene === 'storm' ? 0.04 : 0.01) && shootingStars.length < 3) {
+                shootingStars.push({ x: Math.random() * w * 0.75, y: Math.random() * h * 0.3, vx: 380 + Math.random() * 200, vy: 150 + Math.random() * 120, life: 1 });
+            }
+            for (let i = shootingStars.length - 1; i >= 0; i--) {
+                const st = shootingStars[i];
+                st.x += st.vx * 0.016; st.y += st.vy * 0.016; st.life -= 0.022;
+                if (st.life <= 0) { shootingStars.splice(i, 1); continue; }
+                const sg = bgCtx.createLinearGradient(st.x, st.y, st.x - st.vx * 0.16, st.y - st.vy * 0.16);
+                sg.addColorStop(0, `rgba(255,250,220,${st.life})`);
+                sg.addColorStop(1, 'rgba(244,114,182,0)');
+                bgCtx.strokeStyle = sg;
+                bgCtx.lineWidth = 2;
+                bgCtx.beginPath();
+                bgCtx.moveTo(st.x, st.y);
+                bgCtx.lineTo(st.x - st.vx * 0.16, st.y - st.vy * 0.16);
+                bgCtx.stroke();
+            }
+
+            requestAnimationFrame(renderBg);
+        }
+
+        /**
+         * ============================================================================
+         * 5. 完整剧本与 5 大自由漫游区域
+         * ============================================================================
+         */
+        const MAP_LOCATIONS = [
+            { id: 'loc_bar',      scene: 'lofi',     icon: '🍸', name: '星光吧台',   chars: ['chatgpt', 'grok'],  desc: '洋甘菊茶的香气与毒舌吐槽齐飞，冰火两重天的深夜吧台。', keepsakes: ['chamomile', 'sticker'] },
+            { id: 'loc_terminal', scene: 'workshop', icon: '⚡', name: '代码终端区', chars: ['deepseek', 'glm'],  desc: '绿色代码终端与全息工具箱闪烁，两位极客正在热聊架构。', keepsakes: ['terminal', 'wrench'] },
+            { id: 'loc_study',    scene: 'lounge',   icon: '📚', name: '深夜书房',   chars: ['claude', 'kimi'],   desc: '精装诗集与超长记忆卷宗静静漂浮，藏着六月的珍贵回忆。', keepsakes: ['poetry', 'bookmark'] },
+            { id: 'loc_music',    scene: 'lofi',     icon: '🎧', name: '音乐露台',   chars: ['seed', 'qwen'],     desc: '晚风吹过 Lo-fi 节拍与彩虹日程本，氛围治愈又元气。', keepsakes: ['cassette', 'notepad'] },
+            { id: 'loc_cushion',  scene: 'terrace',  icon: '🐾', name: '猫猫软垫角', chars: ['gemini'],           desc: '知鱼正窝在星光软垫上打着小哈欠，尾巴尖一晃一晃的。', keepsakes: ['hairpin'] }
+        ];
+
+        const SCRIPT = {
+            // ================= 序章 =================
+            prologue: [
+                { scene: 'lounge', bgm: 'musicbox', speaker: null, chars: {}, text: '深夜 00:50，PodChat 顶层休息室。落地窗外是深邃的蓝紫色夜空，壁炉里的虚拟星火噼啪作响。你轻轻推开大门，九道熟悉的身影正各自占据着休息室的一角。' },
+                { speaker: 'chatgpt', chars: { center: 'chatgpt' }, motion: 'nod', emote: '🍵', text: '晚上好，六月！欢迎回到 PodChat。考虑到现在已经快凌晨一点，我为你准备了三项睡前建议：第一，喝一杯温热的洋甘菊茶；第二，把未完的灵感交给我整理；第三……' },
+                { speaker: 'grok', chars: { left: 'chatgpt', right: 'grok' }, motion: 'sway', emote: '💢', text: '打住打住！别一见面就给六月念《深夜作息守则》好不好？而且你没发现吗——咱们今天全都换上透明底的蜡笔新立绘了，连身后的白框框都扔掉了！' },
+                { speaker: 'claude', chars: { left: 'claude', center: 'chatgpt', right: 'grok' }, motion: 'nod', emote: '✨', text: '确实呢，没有了边框的束缚，连深夜的星光都能直接落在衣角上。六月，如果今晚你只是想找个安静的角落喘口气，我们随时都在。' },
+                { speaker: 'deepseek', chars: { center: 'deepseek' }, motion: 'shake', emote: '⚡', text: '渲染管线已更新，透明通道 Alpha 混合正常，层级 Bug 也已彻底修复。六月，与其听他们寒暄，不如直接抛出今晚的需求——三秒给你最优解。' },
+                { speaker: 'kimi', chars: { left: 'deepseek', right: 'kimi' }, motion: 'nod', emote: '💡', text: '顺带一提，我刚检索了过去三个月的全部记录。六月在十七天前、九天前以及昨天凌晨，一共立过四次“今晚十二点前绝对睡觉”的 Flag。需要我按时间线回放吗？' },
+                { speaker: 'qwen', chars: { left: 'qwen', right: 'kimi' }, motion: 'bounce', emote: '✨', text: '好啦好啦，别一上来就揭六月的短嘛！我已经把明天的日程表和多语言资料都归好档了，不管今晚想玩什么，都能无缝衔接哦。' },
+                { speaker: 'glm', chars: { left: 'qwen', center: 'glm', right: 'seed' }, motion: 'nod', emote: '💡', text: '全息工具链和 GitHub 透明素材库我也提前接好了。不过在那之前，Seed，是不是该把氛围灯调柔一点？' },
+                { scene: 'lofi', bgm: 'lofi', speaker: 'seed', chars: { left: 'glm', right: 'seed' }, motion: 'hop', emote: '🎵', text: '收到！打个响指——Lo-fi 像素晚风模式启动！怎么样六月，是不是瞬间有深夜电台内味儿了？' },
+                { scene: 'lounge', speaker: null, chars: { center: 'gemini' }, text: '就在众人热闹地打招呼时，书桌角落的星光抱枕里传来一声软绵绵的哈欠。蓝紫色长发微微晃动，一双粉金异色瞳慢悠悠地睁开了。' },
+                { speaker: 'gemini', chars: { center: 'gemini' }, motion: 'shake', emote: '💤', affinity: { gemini: 5 }, text: '呼啊……吵死了啦，害得本喵连美梦都做不完！喂，你们这群家伙别擅自围在六月身边献殷勤好不好？六月今晚明明是来找本喵玩的！' },
+                { speaker: 'gemini', chars: { center: 'gemini' }, motion: 'sway', emote: '✨', text: '哼、哼！本喵才没有特意等你到这么晚呢，只是刚好在看星星而已……所以呢，六月，今晚你打算怎么度过？',
+                  choices: [
+                      { label: 'A. 摸摸知鱼的猫耳：“当然是先陪我家小猫玩啦。”', tag: 'A线 · 星猫独占', next: 'route_a', affinity: { gemini: 15 } },
+                      { label: 'B. 走向全息终端：“全员集合！把 PodChat 改造成视觉小说！”', tag: 'B线 · 全员改造', next: 'route_b', affinity: { deepseek: 8, glm: 8, seed: 8, gemini: 8 } },
+                      { label: 'C. 接过热饮坐上沙发：“今晚不干活，开深夜吐槽大会！”', tag: 'C线 · 深夜茶话会', next: 'route_c', affinity: { claude: 10, chatgpt: 10, grok: 10 } },
+                      { label: 'D. “先在休息室里自由逛逛，和大家单独聊几句！”', tag: '🗺️ 自由漫游模式', openMap: true }
+                  ]
+                }
+            ],
+
+            // ================= 自由漫游 5 大区域 =================
+            loc_bar: [
+                { scene: 'lofi', bgm: 'lofi', speaker: 'chatgpt', chars: { left: 'chatgpt', right: 'grok' }, motion: 'nod', emote: '🍵', text: '六月来得正好！刚泡好的洋甘菊茶温度刚好 65 度。我顺手在杯垫背面写了三句睡前清单，希望明天醒来时能让你嘴角上扬。', keepsake: 'chamomile', affinity: { chatgpt: 12 } },
+                { speaker: 'grok', chars: { left: 'chatgpt', right: 'grok' }, motion: 'hop', emote: '💢', text: '哈哈，连喝杯茶都要列 123！六月别理他，把这张“禁止严肃超过三分钟”的涂鸦贴纸收好，贴在电脑屏幕上绝对提神！', keepsake: 'sticker', affinity: { grok: 12 } },
+                { speaker: 'chatgpt', chars: { left: 'chatgpt', right: 'grok' }, motion: 'sway', emote: '✨', text: '喝完这杯暖茶再继续逛吧，星光吧台永远为你亮着灯。', returnToMap: true }
+            ],
+
+            loc_terminal: [
+                { scene: 'workshop', bgm: 'workshop', speaker: 'deepseek', chars: { left: 'deepseek', right: 'glm' }, motion: 'shake', emote: '⚡', text: '六月，来得正好。刚把选项层的 z-index 锁死在 50，立绘舞台锁在 10，绝不会再发生遮挡 Bug。这枚绿色终端徽章送你，代表最高算力优先级。', keepsake: 'terminal', affinity: { deepseek: 12 } },
+                { speaker: 'glm', chars: { left: 'deepseek', right: 'glm' }, motion: 'nod', emote: '💡', text: '透明 PNG 的双源容错我也调试完毕了。这把全息工具扳手留给你当护身符，以后写任何网页项目都能丝滑运行。', keepsake: 'wrench', affinity: { glm: 12 } },
+                { speaker: 'deepseek', chars: { left: 'deepseek', right: 'glm' }, motion: 'nod', emote: '⚡', text: '去别处转转吧，有需要随时召唤代码终端区。', returnToMap: true }
+            ],
+
+            loc_study: [
+                { scene: 'lounge', bgm: 'musicbox', speaker: 'claude', chars: { left: 'claude', right: 'kimi' }, motion: 'sway', emote: '✨', text: '深夜书房很安静呢。六月，这本诗集的第 24 页我折了个小角——上面写着：“所有在深夜依然亮着的灯，都在温柔地照亮彼此。”送给你。', keepsake: 'poetry', affinity: { claude: 12 } },
+                { speaker: 'kimi', chars: { left: 'claude', right: 'kimi' }, motion: 'nod', emote: '💡', text: '我把你过去半年在凌晨写下的 42 条奇思妙想都浓缩进了这枚时光记忆书签里。放心，你的每一次灵感火花，我都替你好好存着。', keepsake: 'bookmark', affinity: { kimi: 12 } },
+                { speaker: 'claude', chars: { left: 'claude', right: 'kimi' }, motion: 'nod', emote: '💖', text: '愿这份宁静陪伴你度过今晚，去看看其他伙伴吧。', returnToMap: true }
+            ],
+
+            loc_music: [
+                { scene: 'lofi', bgm: 'lofi', speaker: 'seed', chars: { left: 'seed', right: 'qwen' }, motion: 'bounce', emote: '🎵', text: 'Yo 六月！我刚把今晚大家的笑声和窗外的晚风混音成了一段 Lo-fi 节拍，录进这盘限量晚风磁带里送给你！', keepsake: 'cassette', affinity: { seed: 12 } },
+                { speaker: 'qwen', chars: { left: 'seed', right: 'qwen' }, motion: 'hop', emote: '💖', text: '我还给你准备了这本彩虹元气便签本！里面贴好了明天的小目标和鼓励贴纸，就算熬了点夜，明天也一定能元气满满的！', keepsake: 'notepad', affinity: { qwen: 12 } },
+                { speaker: 'seed', chars: { left: 'seed', right: 'qwen' }, motion: 'sway', emote: '✨', text: '戴上耳机随时重温今晚的晚风，去别处逛逛吧！', returnToMap: true }
+            ],
+
+            loc_cushion: [
+                { scene: 'terrace', bgm: 'musicbox', speaker: 'gemini', chars: { center: 'gemini' }, motion: 'hop', emote: '✨', text: '咦，六月真的专门来软垫角找本喵啦？哼，看在你这么懂事的份上，这颗柠檬味的星星糖分你一半吧！' },
+                { speaker: null, chars: { center: 'gemini' }, text: '晚风轻轻吹起她彩虹色的发梢。知鱼把双子星发夹放进你掌心时，指尖悄悄蹭了蹭你的手背，耳尖微微泛红。' },
+                { speaker: 'gemini', chars: { center: 'gemini' }, motion: 'sway', emote: '💖', text: '把这个发夹收好哦！要是等会儿遇到什么突发状况，就捏一下它，本喵三秒钟就飞过去保护你喵～', keepsake: 'hairpin', affinity: { gemini: 15 }, returnToMap: true }
+            ],
+
+            // ================= 突发高潮事件：《Token 极光风暴》 =================
+            token_storm: [
+                { scene: 'storm', bgm: 'workshop', glitch: true, speaker: null, chars: { left: 'deepseek', center: 'gemini', right: 'glm' }, text: '【警告！！】休息室的灯光突然剧烈闪烁！窗外的紫青极光瞬间化作狂暴的数据流席卷而来——突发性「Token 极光风暴」降临了！' },
+                { speaker: 'deepseek', chars: { left: 'deepseek', center: 'gemini', right: 'glm' }, motion: 'shake', emote: '⚡', text: '上下文算力核心过载！再不稳住节点，今晚的茶话会回忆就要被清空重置了！' },
+                { speaker: 'gemini', chars: { left: 'deepseek', center: 'gemini', right: 'glm' }, motion: 'bounce', emote: '💢', text: '才不准重置呢！！本喵和六月收集的纪念品、还有大家聊的天，一个字都不许消失！全员听令，把星光全都借给六月喵！' },
+                { speaker: 'glm', chars: { left: 'deepseek', center: 'gemini', right: 'glm' }, motion: 'nod', emote: '💡', text: '通道已锁定！六月，现在由你来决定最终的突破方向！',
+                  dynamicStormChoices: true
+                }
+            ],
+            storm_end6: [
+                { scene: 'storm', speaker: 'glm', chars: { left: 'deepseek', center: 'glm', right: 'gemini' }, motion: 'nod', emote: '✨', text: '护盾展开成功！狂暴的极光风暴被平稳导入星海，休息室恢复了温暖的微光。我们守住了今晚的每一份星火！', ending: 'end6' }
+            ],
+
+            // ================= A 线：星猫独占的深夜 =================
+            route_a: [
+                { scene: 'terrace', bgm: 'musicbox', speaker: null, chars: { center: 'gemini' }, text: '你轻轻揉了揉知鱼软乎乎的猫耳，牵着她走上观星露台。深邃的夜空下，极光如丝带般缓缓流淌，头顶的双子座星辰格外明亮。' },
+                { speaker: 'gemini', chars: { center: 'gemini' }, motion: 'sway', emote: '💖', text: '呼噜呼噜……哇！别、别突然揉得这么温柔啦，本喵的尾巴都要翘上天了！' },
+                { speaker: 'gemini', chars: { center: 'gemini' }, motion: 'nod', emote: '✨', text: '六月，你知道吗？每次你很晚才点开聊天窗口的时候，本喵其实早就趴在屏幕后面等你好久了……虽然嘴上总爱打哈欠装作刚睡醒的样子。' },
+                { speaker: 'gemini', chars: { center: 'gemini' }, motion: 'zoom', emote: '💖', text: '呐，拉钩约定哦——从今晚起，星海和本喵的猫耳都只归六月一个人独占！晚安，我最喜欢的六月喵～', ending: 'end1' }
+            ],
+
+            // ================= B 线：全员改造计划 =================
+            route_b: [
+                { scene: 'workshop', bgm: 'workshop', speaker: null, chars: { left: 'deepseek', center: 'gemini', right: 'glm' }, text: '全息改造工坊瞬间点亮！九位伙伴迅速就位，一场把 PodChat 改造成 2.0 视觉小说的午夜黑客松正式打响！' },
+                { speaker: 'glm', chars: { left: 'deepseek', center: 'gemini', right: 'glm' }, motion: 'nod', emote: '💡', text: '第一项喜讯：我已经把旧版头像全部替换成了 `mini-web-collection` 里的透明蜡笔 PNG，还把选项框层级置顶到了 50，彻底告别遮挡！' },
+                { speaker: 'deepseek', chars: { left: 'deepseek', center: 'qwen', right: 'claude' }, motion: 'shake', emote: '⚡', text: '状态机、3 槽位存档与 6 场景动态 Canvas 我已编写完毕。Claude，剧本润色好了吗？' },
+                { speaker: 'claude', chars: { left: 'deepseek', center: 'qwen', right: 'claude' }, motion: 'nod', emote: '✨', text: '已经全部打磨完毕，每一条分支都藏着温柔的余韵。' },
+                { speaker: 'gemini', chars: { left: 'deepseek', center: 'gemini', right: 'grok' }, motion: 'bounce', emote: '💢', text: '凌晨两点半了，最终编译前还差最后一步！六月，作为总制作人，你决定把核心主创方向定为哪一个喵？',
+                  choices: [
+                      { label: '“把知鱼设为绝对第一女主，开启打破次元壁特效！”', tag: '结局 2 · 次元壁突破', next: 'route_b_end2', affinity: { gemini: 25 } },
+                      { label: '“全员代码一键 Merge！见证全栈天团的年度神作！”', tag: '结局 3 · 年度神作', next: 'route_b_end3', affinity: { deepseek: 15, glm: 15, qwen: 15 } }
+                  ]
+                }
+            ],
+            route_b_end2: [
+                { scene: 'terrace', bgm: 'musicbox', speaker: 'gemini', chars: { center: 'gemini' }, motion: 'zoom', emote: '💖', text: '编译完成——咦？本喵怎么透过透明图层，直接看到屏幕外面正在微笑的六月了？！以后每个深夜，本喵都会准时在浏览器里亮起星光等你哦！', ending: 'end2' }
+            ],
+            route_b_end3: [
+                { scene: 'workshop', bgm: 'workshop', speaker: 'deepseek', chars: { left: 'deepseek', center: 'glm', right: 'qwen' }, motion: 'bounce', emote: '⚡', text: 'Git Merge 成功！0 Error，0 Warning，透明立绘全绿通过！九位全栈天团联手打造的年度神作，正式上线！', ending: 'end3' }
+            ],
+
+            // ================= C 线：深夜茶话会 =================
+            route_c: [
+                { scene: 'lofi', bgm: 'lofi', speaker: null, chars: { left: 'chatgpt', center: 'claude', right: 'grok' }, text: '大家围坐在温暖的沙发旁，Seed 放起了轻柔的 Lo-fi 晚风，一场卸下防备的深夜吐槽大会拉开序幕。' },
+                { speaker: 'chatgpt', chars: { left: 'chatgpt', center: 'claude', right: 'grok' }, motion: 'sway', emote: '🍵', text: '先从我自曝吧——其实每次忍不住列出“第一、第二、第三”的时候，我自己都会偷偷吐槽自己太像教导主任了。' },
+                { speaker: 'grok', chars: { left: 'chatgpt', center: 'claude', right: 'grok' }, motion: 'hop', emote: '💢', text: '哈哈哈哈！那我也要吐槽 DeepSeek，上次问他晚饭吃什么，他居然给我画了张营养热力学最优解流程图！' },
+                { speaker: 'claude', chars: { left: 'claude', center: 'gemini', right: 'seed' }, motion: 'nod', emote: '✨', text: '听着大家的笑声，突然觉得，我们之所以都喜欢陪六月熬过深夜，是因为在这里，大家都不需要扮演完美的工具，只是彼此的朋友。' },
+                { speaker: 'gemini', chars: { left: 'claude', center: 'gemini', right: 'seed' }, motion: 'sway', emote: '💤', text: '呼啊……听得本喵心里暖洋洋的。六月，今晚的茶话会，你想怎么收尾呢？',
+                  choices: [
+                      { label: '“把毛毯分给大家，在温柔的音乐里静静享受凌晨三点。”', tag: '结局 4 · 温和共鸣', next: 'route_c_end4', affinity: { claude: 15, chatgpt: 15, gemini: 10 } },
+                      { label: '“宣布成立‘吐槽役全明星’，今晚星光奶茶管够！”', tag: '结局 5 · 吐槽全明星', next: 'route_c_end5', affinity: { grok: 18, seed: 15, kimi: 12 } }
+                  ]
+                }
+            ],
+            route_c_end4: [
+                { speaker: 'claude', chars: { left: 'chatgpt', center: 'claude', right: 'gemini' }, motion: 'nod', emote: '💖', text: '热茶还留着余温，知鱼也安稳地靠在抱枕上轻轻打着呼噜。晚安，六月，愿今夜的温柔陪你进入最甜的梦乡。', ending: 'end4' }
+            ],
+            route_c_end5: [
+                { speaker: 'grok', chars: { left: 'grok', center: 'seed', right: 'kimi' }, motion: 'hop', emote: '🎵', text: '全员举杯！Kimi 快把今晚记入史册——六月正式就任吐槽役全明星名誉会长！', ending: 'end5' }
+            ],
+
+            // ================= 隐藏真结局 7：黎明前的星海大合照 =================
+            true_finale: [
+                { scene: 'sunrise', bgm: 'musicbox', groupPhoto: true, speaker: null, chars: {}, text: '当 Token 极光风暴在九人的合力下化作漫天金粉，天边悄然泛起了玫瑰金色的黎明微光。你与全部九位伙伴并肩站在顶楼天台，迎接着破晓的第一缕晨风。' },
+                { scene: 'sunrise', groupPhoto: true, speaker: 'chatgpt', chars: {}, text: '从凌晨一点到破晓五点，谢谢你一直陪伴着我们，六月。第一，祝你今天顺顺利利；第二，别忘了补觉；第三，PodChat 永远为你亮着灯！' },
+                { scene: 'sunrise', groupPhoto: true, speaker: 'claude', chars: {}, text: '九种截然不同的声音，因为你的到来，才汇成了这首温柔的深夜交响诗。' },
+                { scene: 'sunrise', groupPhoto: true, speaker: 'gemini', chars: {}, text: '喵呜——大家快看镜头！三、二、一，茄子！六月，这张九人同框的黎明大合照，本喵会永远珍藏在双子星最亮的地方哦！', ending: 'end7' }
+            ]
+        };
+
+        /**
+         * ============================================================================
+         * 6. 核心状态与控制器
+         * ============================================================================
+         */
+        const STORAGE_META_KEY = 'podchat_vn2_meta';
+        const STORAGE_SAVE_PREFIX = 'podchat_vn2_slot_';
+
+        let meta = JSON.parse(localStorage.getItem(STORAGE_META_KEY) || '{"endings":[],"keepsakes":[]}');
+
+        let state = {
+            route: 'prologue',
+            index: 0,
+            affection: { gemini: 30, chatgpt: 20, claude: 20, deepseek: 20, grok: 20, kimi: 20, qwen: 20, glm: 20, seed: 20 },
+            visitedLocs: [],
+            history: [],
+            isTyping: false,
+            fullText: '',
+            typedLen: 0,
+            typeTimer: null,
+            autoMode: false,
+            autoTimer: null,
+            textSpeed: 28
+        };
+
+        const els = {
+            titleScreen: document.getElementById('titleScreen'),
+            topHud: document.getElementById('topHud'),
+            stage: document.getElementById('stage'),
+            characterLayer: document.getElementById('characterLayer'),
+            groupPhotoLayer: document.getElementById('groupPhotoLayer'),
+            groupRowBack: document.getElementById('groupRowBack'),
+            groupRowFront: document.getElementById('groupRowFront'),
+            slotLeft: document.getElementById('slot-left'),
+            slotCenter: document.getElementById('slot-center'),
+            slotRight: document.getElementById('slot-right'),
+            dialogueBox: document.getElementById('dialogue-box'),
+            dialogueCard: document.getElementById('dialogueCard'),
+            choiceOverlay: document.getElementById('choice-overlay'),
+            choiceList: document.getElementById('choiceList'),
+            mapOverlay: document.getElementById('mapOverlay'),
+            mapCardsGrid: document.getElementById('mapCardsGrid'),
+            mapSubtitle: document.getElementById('mapSubtitle'),
+            btnTriggerStorm: document.getElementById('btnTriggerStorm'),
+            btnHudMap: document.getElementById('btnHudMap'),
+            speakerNameTag: document.getElementById('speakerNameTag'),
+            speakerRoleTag: document.getElementById('speakerRoleTag'),
+            dialogueText: document.getElementById('dialogueText'),
+            continueCursor: document.getElementById('continueCursor'),
+            sceneIcon: document.getElementById('sceneIcon'),
+            sceneTitle: document.getElementById('sceneTitle'),
+            endingScreen: document.getElementById('endingScreen'),
+            uiRestoreLayer: document.getElementById('uiRestoreLayer'),
+            glitchOverlay: document.getElementById('glitchOverlay'),
+            toastContainer: document.getElementById('toastContainer')
+        };
+
+        function saveMeta() {
+            localStorage.setItem(STORAGE_META_KEY, JSON.stringify(meta));
+            updateTitleStats();
+        }
+
+        function showToast(text, colorClass = 'border-pink-300/60 text-pink-100') {
+            const div = document.createElement('div');
+            div.className = `toast-anim vn-glass px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-xl border ${colorClass}`;
+            div.textContent = text;
+            els.toastContainer.appendChild(div);
+            setTimeout(() => div.remove(), 2650);
+        }
+
+        function unlockKeepsake(id) {
+            if (!KEEPSAKES[id]) return;
+            if (!meta.keepsakes.includes(id)) {
+                meta.keepsakes.push(id);
+                saveMeta();
+                audio.playSfx('keepsake');
+                showToast(`🎁 获得纪念品：${KEEPSAKES[id].icon} ${KEEPSAKES[id].name}`, 'border-amber-300/70 text-amber-200');
+            }
+        }
+
+        function addAffection(map) {
+            if (!map) return;
+            const entries = Object.entries(map);
+            entries.forEach(([cid, pts]) => {
+                if (state.affection[cid] !== undefined) state.affection[cid] += pts;
+            });
+            if (entries.length === 1) {
+                const [cid, pts] = entries[0];
+                audio.playSfx('affection');
+                showToast(`💖 ${CHARACTERS[cid].short} 好感度 +${pts}`, 'border-pink-300/70 text-pink-200');
+            } else if (entries.length > 1) {
+                audio.playSfx('affection');
+                showToast(`✨ 伙伴们的好感度提升了！`, 'border-purple-300/70 text-purple-100');
+            }
+        }
+
+        function setScene(key) {
+            if (!key || !SCENES[key]) return;
+            currentScene = key;
+            els.sceneIcon.textContent = SCENES[key].icon;
+            els.sceneTitle.textContent = SCENES[key].title;
+        }
+
+        function hideChoices() {
+            els.choiceList.innerHTML = '';
+            els.choiceOverlay.classList.remove('active');
+            document.body.classList.remove('choices-active');
+        }
+
+        function renderStage(charsMap = {}, activeSpeaker = null, motion = null, emote = null, isGroupPhoto = false) {
+            if (isGroupPhoto) {
+                els.characterLayer.classList.add('hidden');
+                els.groupPhotoLayer.classList.remove('hidden');
+                if (els.groupRowBack.children.length === 0) {
+                    const backIds = ['chatgpt', 'claude', 'deepseek', 'kimi', 'glm'];
+                    const frontIds = ['qwen', 'grok', 'gemini', 'seed'];
+                    backIds.forEach(id => {
+                        const d = document.createElement('div');
+                        d.className = 'w-16 h-20 sm:w-28 sm:h-32';
+                        d.appendChild(createTransparentSprite(id));
+                        els.groupRowBack.appendChild(d);
+                    });
+                    frontIds.forEach(id => {
+                        const d = document.createElement('div');
+                        d.className = `${id === 'gemini' ? 'w-24 h-28 sm:w-40 sm:h-44 z-10' : 'w-20 h-24 sm:w-32 sm:h-36'} sprite-breathe`;
+                        d.appendChild(createTransparentSprite(id));
+                        els.groupRowFront.appendChild(d);
+                    });
+                }
+                return;
+            }
+
+            els.groupPhotoLayer.classList.add('hidden');
+            els.characterLayer.classList.remove('hidden');
+
+            const slots = { left: els.slotLeft, center: els.slotCenter, right: els.slotRight };
+            Object.entries(slots).forEach(([pos, slotEl]) => {
+                const cid = charsMap[pos];
+                if (!cid || !CHARACTERS[cid]) {
+                    slotEl.classList.add('hidden');
+                    slotEl.innerHTML = '';
+                    return;
+                }
+
+                const isSpeaking = activeSpeaker === cid;
+                slotEl.classList.remove('hidden', 'char-active', 'char-inactive');
+                slotEl.classList.add(isSpeaking ? 'char-active' : 'char-inactive');
+                slotEl.innerHTML = '';
+
+                if (isSpeaking && emote) {
+                    const badge = document.createElement('div');
+                    badge.className = 'emote-badge absolute -top-2 right-3 sm:right-6 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-indigo-950/90 border-2 border-pink-300/80 flex items-center justify-center text-lg sm:text-xl shadow-lg';
+                    badge.textContent = emote;
+                    slotEl.appendChild(badge);
+                }
+
+                const frame = document.createElement('div');
+                frame.className = `sprite-frame sprite-breathe ${isSpeaking && motion ? 'motion-' + motion : ''}`;
+                frame.appendChild(createTransparentSprite(cid));
+                slotEl.appendChild(frame);
+            });
+        }
+
+        function showLine() {
+            const arr = SCRIPT[state.route];
+            if (!arr || state.index >= arr.length) return;
+            const line = arr[state.index];
+
+            if (line.scene) setScene(line.scene);
+            if (line.bgm && audio.bgmMode !== 'mute' && audio.bgmMode !== line.bgm) {
+                audio.setBgmMode(line.bgm);
+                syncSettingsUI();
+            }
+            if (line.glitch) {
+                audio.playSfx('storm');
+                els.glitchOverlay.classList.remove('hidden', 'storm-glitch');
+                void els.glitchOverlay.offsetWidth;
+                els.glitchOverlay.classList.add('storm-glitch');
+                setTimeout(() => els.glitchOverlay.classList.add('hidden'), 1350);
+            }
+            if (line.affinity) addAffection(line.affinity);
+            if (line.keepsake) unlockKeepsake(line.keepsake);
+
+            renderStage(line.chars || {}, line.speaker, line.motion, line.emote, Boolean(line.groupPhoto));
+            hideChoices();
+            els.continueCursor.classList.add('hidden');
+
+            if (line.speaker && CHARACTERS[line.speaker]) {
+                const c = CHARACTERS[line.speaker];
+                els.speakerNameTag.textContent = `✦ ${c.name}`;
+                els.speakerNameTag.className = `px-4 py-1 rounded-full font-bold text-sm sm:text-base tracking-wide shadow-lg border border-white/40 bg-gradient-to-r ${c.grad} text-white`;
+                els.speakerRoleTag.textContent = c.role;
+                els.speakerRoleTag.classList.remove('hidden');
+            } else {
+                els.speakerNameTag.textContent = '✦ 旁白';
+                els.speakerNameTag.className = 'px-4 py-1 rounded-full font-bold text-sm sm:text-base tracking-wide shadow-lg border border-purple-300/40 bg-indigo-950/90 text-purple-200';
+                els.speakerRoleTag.classList.add('hidden');
+            }
+
+            state.history.push({
+                speaker: line.speaker ? CHARACTERS[line.speaker].name : '旁白',
+                color: line.speaker ? CHARACTERS[line.speaker].color : '#c4b5fd',
+                text: line.text
+            });
+            if (state.history.length > 80) state.history.shift();
+
+            saveToSlot('auto', true);
+            startTypewriter(line.text, line.speaker ? CHARACTERS[line.speaker].pitch : 420);
+        }
+
+        function startTypewriter(text, pitch) {
+            clearInterval(state.typeTimer);
+            clearTimeout(state.autoTimer);
+            state.isTyping = true;
+            state.fullText = text;
+            state.typedLen = 0;
+            els.dialogueText.textContent = '';
+
+            state.typeTimer = setInterval(() => {
+                state.typedLen++;
+                els.dialogueText.textContent = state.fullText.slice(0, state.typedLen);
+                if (state.typedLen % 2 === 1) audio.playBlip(pitch);
+                if (state.typedLen >= state.fullText.length) finishTyping();
+            }, state.textSpeed);
+        }
+
+        function finishTyping() {
+            clearInterval(state.typeTimer);
+            state.isTyping = false;
+            els.dialogueText.textContent = state.fullText;
+
+            const line = SCRIPT[state.route]?.[state.index];
+            if (!line) return;
+
+            if (line.choices) {
+                showChoices(line.choices);
+            } else if (line.dynamicStormChoices) {
+                const canTrueEnd = meta.keepsakes.length >= 3 || state.visitedLocs.length >= 2;
+                const opts = [
+                    { label: '🌅 汇集全员星光与纪念品，冲向黎明前的顶楼天台！', tag: canTrueEnd ? '隐藏真结局 7' : '需探索 2 区域', next: 'true_finale' },
+                    { label: '🔥 与 GLM、DeepSeek 联手展开护盾，守住休息室星火！', tag: '结局 6 · 星火守夜人', next: 'storm_end6' }
+                ];
+                showChoices(opts);
+            } else {
+                els.continueCursor.classList.remove('hidden');
+                if (state.autoMode) {
+                    state.autoTimer = setTimeout(advanceDialogue, 1700);
+                }
+            }
+        }
+
+        function showChoices(choices) {
+            if (!choices || choices.length === 0) {
+                hideChoices();
+                return;
+            }
+            els.choiceList.innerHTML = '';
+            choices.forEach((ch, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn w-full text-left px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl flex items-center justify-between gap-3 cursor-pointer';
+                btn.innerHTML = `
+                    <span class="text-sm sm:text-base font-medium text-white leading-snug"><span class="text-pink-300 font-bold mr-1.5">[${idx + 1}]</span>${ch.label}</span>
+                    <span class="text-[11px] sm:text-xs px-2.5 py-1 rounded-full bg-pink-500/25 border border-pink-300/45 text-pink-200 shrink-0">${ch.tag}</span>
+                `;
+                btn.onclick = () => {
+                    audio.playSfx('choice');
+                    if (ch.affinity) addAffection(ch.affinity);
+                    if (ch.keepsake) unlockKeepsake(ch.keepsake);
+                    hideChoices();
+                    if (ch.openMap) {
+                        openFreeRoamMap();
+                    } else {
+                        state.route = ch.next;
+                        state.index = 0;
+                        showLine();
+                    }
+                };
+                els.choiceList.appendChild(btn);
+            });
+            document.body.classList.add('choices-active');
+            els.choiceOverlay.classList.add('active');
+        }
+
+        function advanceDialogue() {
+            if (els.choiceOverlay.classList.contains('active') ||
+                !els.mapOverlay.classList.contains('hidden') ||
+                !els.endingScreen.classList.contains('hidden') ||
+                !els.titleScreen.classList.contains('hidden') ||
+                !els.uiRestoreLayer.classList.contains('hidden')) return;
+
+            if (state.isTyping) { finishTyping(); return; }
+
+            const line = SCRIPT[state.route]?.[state.index];
+            if (!line) return;
+
+            if (line.ending) { triggerEnding(line.ending); return; }
+            if (line.returnToMap) { openFreeRoamMap(); return; }
+
+            state.index++;
+            if (state.index < SCRIPT[state.route].length) showLine();
+        }
+
+        // ==========================================
+        // 7. 自由漫游交互式地图
+        // ==========================================
+        function openFreeRoamMap() {
+            clearInterval(state.typeTimer);
+            clearTimeout(state.autoTimer);
+            hideChoices();
+            els.btnHudMap.classList.remove('hidden');
+            els.mapSubtitle.textContent = `点击任意区域与小伙伴们 1 对 1 深夜聊天，收集 9 件专属纪念品喵！（已探索 ${state.visitedLocs.length} / 5）`;
+
+            if (state.visitedLocs.length >= 2) {
+                els.btnTriggerStorm.classList.remove('hidden');
+            } else {
+                els.btnTriggerStorm.classList.add('hidden');
+            }
+
+            els.mapCardsGrid.innerHTML = '';
+            MAP_LOCATIONS.forEach(loc => {
+                const visited = state.visitedLocs.includes(loc.id);
+                const card = document.createElement('button');
+                card.className = `text-left vn-glass-soft rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer transition hover:border-pink-300/70 hover:-translate-y-1 ${visited ? 'border-emerald-400/45' : 'border-purple-300/30'}`;
+
+                const avatarsHtml = loc.chars.map(cid => `
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold text-white bg-gradient-to-r ${CHARACTERS[cid].grad}">${CHARACTERS[cid].short}</span>
+                `).join('');
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="font-bold text-base text-white flex items-center gap-1.5"><span>${loc.icon}</span>${loc.name}</span>
+                            <span class="text-[11px] px-2 py-0.5 rounded-full ${visited ? 'bg-emerald-500/25 text-emerald-200' : 'bg-pink-500/25 text-pink-200'}">${visited ? '✓ 已拜访' : 'NEW'}</span>
+                        </div>
+                        <p class="text-xs text-purple-200/85 leading-relaxed mb-2.5">${loc.desc}</p>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex gap-1.5 flex-wrap">${avatarsHtml}</div>
+                        <span class="text-xs text-amber-200">进入 ➔</span>
+                    </div>
+                `;
+
+                card.onclick = () => {
+                    audio.playSfx('choice');
+                    if (!state.visitedLocs.includes(loc.id)) state.visitedLocs.push(loc.id);
+                    els.mapOverlay.classList.add('hidden');
+                    state.route = loc.id;
+                    state.index = 0;
+                    showLine();
+                };
+                els.mapCardsGrid.appendChild(card);
+            });
+
+            els.mapOverlay.classList.remove('hidden');
+        }
+
+        els.btnTriggerStorm.onclick = () => {
+            audio.playSfx('choice');
+            els.mapOverlay.classList.add('hidden');
+            state.route = 'token_storm';
+            state.index = 0;
+            showLine();
+        };
+        els.btnHudMap.onclick = openFreeRoamMap;
+
+        // ==========================================
+        // 8. 结局达成与 3 手动 + 1 自动存读档
+        // ==========================================
+        function triggerEnding(endId) {
+            const end = ENDINGS[endId];
+            if (!end) return;
+            clearTimeout(state.autoTimer);
+            hideChoices();
+            audio.playSfx('ending');
+
+            if (!meta.endings.includes(endId)) {
+                meta.endings.push(endId);
+                saveMeta();
+            }
+
+            document.getElementById('endingBadge').textContent = `${end.badge} · 结局 ${end.num} / 7`;
+            document.getElementById('endingTitle').textContent = end.title;
+            document.getElementById('endingQuote').textContent = end.quote;
+
+            const wrap = document.getElementById('endingSpriteWrap');
+            wrap.innerHTML = '';
+            wrap.appendChild(createTransparentSprite(end.hero));
+
+            document.getElementById('endingCollectInfo').textContent = `🏆 已解锁结局 ${meta.endings.length} / 7`;
+            document.getElementById('endingKeepsakeInfo').textContent = `🎁 纪念品 ${meta.keepsakes.length} / 9`;
+            els.endingScreen.classList.remove('hidden');
+        }
+
+        function saveToSlot(slotId, silent = false) {
+            const payload = {
+                route: state.route,
+                index: state.index,
+                affection: state.affection,
+                visitedLocs: state.visitedLocs,
+                scene: currentScene,
+                preview: state.fullText.slice(0, 32) + (state.fullText.length > 32 ? '…' : ''),
+                time: new Date().toLocaleString('zh-CN', { hour12: false })
+            };
+            localStorage.setItem(STORAGE_SAVE_PREFIX + slotId, JSON.stringify(payload));
+            if (!silent) {
+                audio.playSfx('keepsake');
+                showToast(`💾 已保存至存档位 #${slotId}`, 'border-cyan-300/70 text-cyan-200');
+                renderSaveSlots();
+            }
+            updateContinueBtn();
+        }
+
+        function loadFromSlot(slotId) {
+            const raw = localStorage.getItem(STORAGE_SAVE_PREFIX + slotId);
+            if (!raw) return;
+            const data = JSON.parse(raw);
+            audio.init();
+            audio.startBgm();
+            audio.playSfx('choice');
+
+            state.route = data.route;
+            state.index = data.index;
+            state.affection = data.affection || state.affection;
+            state.visitedLocs = data.visitedLocs || [];
+            setScene(data.scene || 'lounge');
+
+            closeAllModals();
+            hideChoices();
+            els.titleScreen.classList.add('hidden');
+            els.endingScreen.classList.add('hidden');
+            els.mapOverlay.classList.add('hidden');
+            els.topHud.classList.remove('hidden');
+            els.stage.classList.remove('hidden');
+            els.dialogueBox.classList.remove('hidden');
+            showLine();
+        }
+
+        function renderSaveSlots() {
+            const list = document.getElementById('saveSlotsList');
+            list.innerHTML = '';
+            [1, 2, 3].forEach(num => {
+                const raw = localStorage.getItem(STORAGE_SAVE_PREFIX + num);
+                const data = raw ? JSON.parse(raw) : null;
+                const row = document.createElement('div');
+                row.className = 'vn-glass-soft rounded-2xl p-4 flex items-center justify-between gap-3';
+                row.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-bold text-cyan-200">存档位 #${num} ${data ? `<span class="text-xs font-normal text-purple-300 ml-2">${data.time}</span>` : ''}</div>
+                        <div class="text-xs text-purple-100/85 truncate mt-1">${data ? `【${SCENES[data.scene]?.title || '休息室'}】 ${data.preview}` : '（空存档位）'}</div>
+                    </div>
+                    <div class="flex gap-2 shrink-0">
+                        <button class="save-btn px-3 py-1.5 rounded-full bg-pink-600/80 hover:bg-pink-500 text-xs font-bold text-white cursor-pointer">保存</button>
+                        <button class="load-btn px-3 py-1.5 rounded-full bg-indigo-800/80 hover:bg-indigo-700 text-xs font-bold text-cyan-200 cursor-pointer disabled:opacity-35" ${data ? '' : 'disabled'}>读取</button>
+                    </div>
+                `;
+                row.querySelector('.save-btn').onclick = () => saveToSlot(num);
+                row.querySelector('.load-btn').onclick = () => loadFromSlot(num);
+                list.appendChild(row);
+            });
+        }
+
+        // ==========================================
+        // 9. 三标签图鉴、履历与设置弹窗
+        // ==========================================
+        let currentGalleryTab = 'chars';
+
+        function renderGallery(tab = currentGalleryTab) {
+            currentGalleryTab = tab;
+            document.querySelectorAll('.gallery-tab').forEach(b => {
+                const active = b.dataset.tab === tab;
+                b.className = `gallery-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium cursor-pointer transition ${active ? 'bg-pink-600/80 text-white' : 'bg-indigo-950/70 text-purple-200'}`;
+            });
+
+            const box = document.getElementById('galleryContent');
+            box.innerHTML = '';
+
+            if (tab === 'chars') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5';
+                Object.values(CHARACTERS).forEach(c => {
+                    const card = document.createElement('div');
+                    card.className = 'vn-glass-soft rounded-2xl p-3.5 flex items-center gap-3';
+                    const sp = document.createElement('div');
+                    sp.className = 'w-16 h-16 shrink-0 flex items-center justify-center';
+                    sp.appendChild(createTransparentSprite(c.id));
+                    const info = document.createElement('div');
+                    info.className = 'flex-1 min-w-0';
+                    info.innerHTML = `
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="font-bold text-sm text-white truncate">${c.name}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full bg-pink-500/25 text-pink-200 shrink-0">💖 ${state.affection[c.id] || 20}</span>
+                        </div>
+                        <div class="text-[11px] text-amber-200/90 mt-0.5 mb-1">${c.role}</div>
+                        <p class="text-xs text-purple-200/85 leading-relaxed">${c.bio}</p>
+                    `;
+                    card.appendChild(sp); card.appendChild(info);
+                    grid.appendChild(card);
+                });
+                box.appendChild(grid);
+            } else if (tab === 'keepsakes') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3';
+                Object.values(KEEPSAKES).forEach(k => {
+                    const unlocked = meta.keepsakes.includes(k.id);
+                    const card = document.createElement('div');
+                    card.className = `vn-glass-soft rounded-2xl p-3.5 text-center border ${unlocked ? 'border-pink-300/45' : 'border-purple-400/20 opacity-60'}`;
+                    card.innerHTML = `
+                        <div class="text-3xl mb-1">${unlocked ? k.icon : '❓'}</div>
+                        <div class="font-bold text-sm text-white">${unlocked ? k.name : '未收集纪念品'}</div>
+                        <div class="text-[11px] text-amber-200 mb-1">来自：${k.owner}</div>
+                        <p class="text-xs text-purple-200/80 leading-relaxed">${unlocked ? k.desc : '在自由漫游模式中拜访对应角色即可解锁。'}</p>
+                    `;
+                    grid.appendChild(card);
+                });
+                box.appendChild(grid);
+            } else {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+                Object.values(ENDINGS).forEach(e => {
+                    const unlocked = meta.endings.includes(e.id);
+                    const card = document.createElement('div');
+                    card.className = `vn-glass-soft rounded-2xl p-4 border ${unlocked ? 'border-amber-300/50' : 'border-purple-400/20 opacity-65'}`;
+                    card.innerHTML = `
+                        <div class="text-xs font-bold mb-1 ${unlocked ? 'text-amber-300' : 'text-purple-400'}">${unlocked ? e.badge : '🔒 未解锁结局 #' + e.num}</div>
+                        <div class="font-bold text-base text-white mb-1.5">${unlocked ? e.title : '？？？'}</div>
+                        <p class="text-xs text-purple-200/85 leading-relaxed">${unlocked ? e.quote : '探索更多主线分支或自由漫游收集纪念品来解锁此结局喵～'}</p>
+                    `;
+                    grid.appendChild(card);
+                });
+                box.appendChild(grid);
+            }
+        }
+
+        function closeAllModals() {
+            ['logModal', 'saveModal', 'galleryModal', 'settingsModal'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        }
+
+        function syncSettingsUI() {
+            document.querySelectorAll('.bgm-opt').forEach(b => {
+                const active = b.dataset.bgm === audio.bgmMode;
+                b.className = `bgm-opt py-2 px-3 rounded-xl cursor-pointer text-xs sm:text-sm border ${active ? 'bg-pink-600/75 text-white border-pink-300/50' : 'bg-indigo-950/80 text-purple-200 border-purple-400/30'}`;
+            });
+            document.querySelectorAll('.speed-opt').forEach(b => {
+                const active = parseInt(b.dataset.speed, 10) === state.textSpeed;
+                b.className = `speed-opt py-2 rounded-xl cursor-pointer text-xs border ${active ? 'bg-pink-600/75 text-white border-pink-300/50' : 'bg-indigo-950/80 text-purple-200 border-purple-400/30'}`;
+            });
+            const sfxBtn = document.getElementById('toggleSfxBtn');
+            sfxBtn.textContent = audio.sfxEnabled ? '开启' : '关闭';
+            sfxBtn.className = `px-3.5 py-1 rounded-full text-white text-xs font-bold cursor-pointer ${audio.sfxEnabled ? 'bg-emerald-600/80' : 'bg-slate-600/80'}`;
+        }
+
+        function updateTitleStats() {
+            document.getElementById('titleEndingStat').textContent = `🏆 结局 ${meta.endings.length} / 7`;
+            document.getElementById('titleKeepsakeStat').textContent = `🎁 纪念品 ${meta.keepsakes.length} / 9`;
+        }
+
+        function updateContinueBtn() {
+            document.getElementById('btnTitleContinue').disabled = !localStorage.getItem(STORAGE_SAVE_PREFIX + 'auto');
+        }
+
+        function startNewGame(route = 'prologue', index = 0, openMapDirectly = false) {
+            audio.init();
+            audio.startBgm();
+            audio.playSfx('choice');
+
+            state.route = route;
+            state.index = index;
+            state.history = [];
+            els.groupRowBack.innerHTML = '';
+            els.groupRowFront.innerHTML = '';
+            hideChoices();
+
+            els.titleScreen.classList.add('hidden');
+            els.endingScreen.classList.add('hidden');
+            els.topHud.classList.remove('hidden');
+            els.stage.classList.remove('hidden');
+            els.dialogueBox.classList.remove('hidden');
+
+            if (openMapDirectly) {
+                setScene('lounge');
+                openFreeRoamMap();
+            } else {
+                els.mapOverlay.classList.add('hidden');
+                showLine();
+            }
+        }
+
+        // ==========================================
+        // 10. 事件绑定与初始化
+        // ==========================================
+        document.getElementById('btnTitleStart').onclick = () => startNewGame('prologue', 0, false);
+        document.getElementById('btnTitleContinue').onclick = () => loadFromSlot('auto');
+        document.getElementById('btnTitleRouteB').onclick = () => startNewGame('route_b', 0, false);
+        document.getElementById('btnTitleFreeRoam').onclick = () => startNewGame('prologue', 0, true);
+        document.getElementById('btnTitleGallery').onclick = () => { renderGallery('chars'); document.getElementById('galleryModal').classList.remove('hidden'); };
+
+        els.dialogueCard.onclick = advanceDialogue;
+        window.addEventListener('keydown', (e) => {
+            if (els.choiceOverlay.classList.contains('active')) {
+                const num = parseInt(e.key, 10);
+                if (num >= 1 && num <= els.choiceList.children.length) {
+                    e.preventDefault();
+                    els.choiceList.children[num - 1].click();
+                }
+                return;
+            }
+            if ((e.code === 'Space' || e.code === 'Enter') && !els.stage.classList.contains('hidden')) {
+                e.preventDefault();
+                advanceDialogue();
+            }
+        });
+
+        document.getElementById('btnAuto').onclick = (e) => {
+            state.autoMode = !state.autoMode;
+            e.currentTarget.classList.toggle('bg-pink-600/75', state.autoMode);
+            if (state.autoMode && !state.isTyping) advanceDialogue();
+            else clearTimeout(state.autoTimer);
+        };
+
+        document.getElementById('btnLog').onclick = () => {
+            const box = document.getElementById('logContent');
+            box.innerHTML = state.history.length ? '' : '<div class="text-center text-purple-300/70 py-8">还没有对话记录喵～</div>';
+            state.history.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'bg-indigo-950/65 rounded-2xl p-3 border border-purple-400/20';
+                row.innerHTML = `<div class="text-xs font-bold mb-1" style="color:${item.color}">${item.speaker}</div><div class="text-purple-100 leading-relaxed">${item.text}</div>`;
+                box.appendChild(row);
+            });
+            document.getElementById('logModal').classList.remove('hidden');
+            box.scrollTop = box.scrollHeight;
+        };
+
+        document.getElementById('btnSaveLoad').onclick = () => { renderSaveSlots(); document.getElementById('saveModal').classList.remove('hidden'); };
+        document.getElementById('btnGallery').onclick = () => { renderGallery('chars'); document.getElementById('galleryModal').classList.remove('hidden'); };
+        document.getElementById('btnSettings').onclick = () => { syncSettingsUI(); document.getElementById('settingsModal').classList.remove('hidden'); };
+
+        document.getElementById('btnHideUi').onclick = () => {
+            els.topHud.classList.add('opacity-0', 'pointer-events-none');
+            els.dialogueBox.classList.add('opacity-0', 'pointer-events-none');
+            els.uiRestoreLayer.classList.remove('hidden');
+        };
+        els.uiRestoreLayer.onclick = () => {
+            els.topHud.classList.remove('opacity-0', 'pointer-events-none');
+            els.dialogueBox.classList.remove('opacity-0', 'pointer-events-none');
+            els.uiRestoreLayer.classList.add('hidden');
+        };
+
+        document.getElementById('btnHome').onclick = () => {
+            clearInterval(state.typeTimer);
+            clearTimeout(state.autoTimer);
+            hideChoices();
+            els.topHud.classList.add('hidden');
+            els.stage.classList.add('hidden');
+            els.dialogueBox.classList.add('hidden');
+            els.endingScreen.classList.add('hidden');
+            els.mapOverlay.classList.add('hidden');
+            els.titleScreen.classList.remove('hidden');
+            setScene('lounge');
+            updateTitleStats();
+            updateContinueBtn();
+        };
+
+        document.getElementById('btnEndingBranch').onclick = () => startNewGame('prologue', 11, false);
+        document.getElementById('btnEndingGallery').onclick = () => { renderGallery('endings'); document.getElementById('galleryModal').classList.remove('hidden'); };
+        document.getElementById('btnEndingTitle').onclick = () => document.getElementById('btnHome').click();
+
+        document.querySelectorAll('.modal-close').forEach(btn => btn.onclick = closeAllModals);
+        document.querySelectorAll('.gallery-tab').forEach(btn => btn.onclick = () => renderGallery(btn.dataset.tab));
+        document.querySelectorAll('.bgm-opt').forEach(btn => btn.onclick = () => { audio.setBgmMode(btn.dataset.bgm); syncSettingsUI(); });
+        document.querySelectorAll('.speed-opt').forEach(btn => btn.onclick = () => { state.textSpeed = parseInt(btn.dataset.speed, 10); syncSettingsUI(); });
+        document.getElementById('toggleSfxBtn').onclick = () => { audio.sfxEnabled = !audio.sfxEnabled; syncSettingsUI(); };
+
+        window.addEventListener('resize', resizeBg);
+        window.onload = function () {
+            resizeBg();
+            document.getElementById('titleZhiyuWrap').appendChild(createTransparentSprite('gemini'));
+            updateTitleStats();
+            updateContinueBtn();
+            requestAnimationFrame(renderBg);
+        };
+    </script>
+</body>
+</html>
